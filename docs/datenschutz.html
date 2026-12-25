@@ -11,7 +11,7 @@
 <header>
   <div class="logo">🐉</div>
   <h1>Datenschutzerklärung</h1>
-  <p class="muted">für das Windows-Programm „Luna“ · Stand: 22. Dezember 2026</p>
+  <p class="muted">für das Windows-Programm „Luna“ und die Web-App „Handy-Luna“ · Stand: 25. Dezember 2026</p>
   <nav><a href="./">Start</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="nutzungsbedingungen.html">Nutzungsbedingungen</a></nav>
 </header>
 
@@ -24,7 +24,8 @@
 <h2>2. Kurz gesagt</h2>
 <ul>
   <li>Luna ist ein Programm auf deinem PC. Dein Spielstand und deine Gespräche mit Luna werden <b>auf deinem PC</b> gespeichert.</li>
-  <li>Lunas KI läuft lokal über Ollama. Was du Luna schreibst, wird <b>nicht</b> an einen KI-Dienst im Internet geschickt.</li>
+  <li>Lunas KI läuft lokal über Ollama. Was du Luna schreibst, wird <b>nicht</b> an einen KI-Dienst im Internet geschickt.
+      Ist Lunas Stimme an, geht der Text, den sie vorliest, an einen Sprachdienst (siehe Punkt 4).</li>
   <li>Es gibt <b>keine Werbung, kein Tracking und keine Statistik-Dienste</b>. Der Entwickler erhält keine Daten über deine Nutzung.</li>
   <li>Einige Funktionen nutzen Online-Dienste (siehe Punkt 4). Sie werden nur verwendet, wenn du die Funktion benutzt.</li>
 </ul>
@@ -71,9 +72,31 @@
 </div>
 
 <div class="card">
+  <h3>📱 Handy-Luna (freiwillig)</h3>
+  <p>Die Handy-Luna ist eine Webseite auf <a href="https://pages.github.com">GitHub Pages</a>. GitHub sieht beim Laden deine
+     IP-Adresse. Spielstände, Chat-Verlauf und Einstellungen speichert sie im Browser-Speicher deines Handys.</p>
+  <p>Verbindest du sie mit deiner PC-Luna, laufen Nachrichten an Luna und ihre Antworten, deine Freundesliste, Münzen, Lunas Zustand,
+     dein eingestellter Wetter-Ort, Farm- und Café-Spielstände und gemalte Bilder über den öffentlichen Nachrichtenserver
+     <a href="https://ntfy.adminforge.de">ntfy.adminforge.de</a>. Alles wird vorher mit einem Schlüssel aus deinem Handy-Code
+     verschlüsselt, der Server sieht nur unlesbare Daten und löscht sie nach einigen Stunden wieder. Nachrichten von Freunden
+     liest die Handy-Luna direkt bei ntfy.sh.</p>
+  <p>Zum Vorlesen nutzt sie die Stimme deines Handys. Wenn du eine Nachricht einsprichst, übernimmt dein Browser die
+     Spracherkennung; je nach Gerät wird die Aufnahme dafür an Google oder Apple geschickt.</p>
+  <p><b>Beenden:</b> Am PC „Neuer Code“ drücken oder in der Handy-Luna „Verbindung trennen“. Ihre Daten löschst du, indem du die
+     App entfernst und die Website-Daten im Browser löschst.</p>
+</div>
+
+<div class="card">
+  <h3>🔊 Lunas Stimme am PC (Microsoft)</h3>
+  <p>Ist die Stimme eingeschaltet, wird der Text, den Luna vorliest, an den Online-Sprachdienst von Microsoft Edge geschickt und
+     kommt als Ton zurück. Was du selbst sagst oder schreibst, geht nicht dorthin. Du kannst die Stimme im Luna-Menü ausschalten.</p>
+</div>
+
+<div class="card">
   <h3>🎨 Bilder erstellen (Pollinations)</h3>
   <p>Wenn du Luna ein Bild malen lässt, wird deine Bildbeschreibung an den Dienst
-     <a href="https://pollinations.ai">pollinations.ai</a> gesendet, der das Bild erzeugt. Schreib dort keine persönlichen Daten hinein.</p>
+     <a href="https://pollinations.ai">pollinations.ai</a> gesendet, der das Bild erzeugt. Schreib dort keine persönlichen Daten hinein.
+     Das gilt auch für Bildwünsche vom Handy, die deine PC-Luna ausführt.</p>
 </div>
 
 <div class="card">
@@ -98,7 +121,7 @@
 <p>Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung,
    Datenübertragbarkeit und Widerspruch sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.
    Da Luna deine Daten auf deinem eigenen PC bzw. in deinem eigenen Google Drive speichert, kannst du sie jederzeit selbst
-   löschen: Programmordner von Luna löschen und – falls genutzt – die App-Daten in Google Drive entfernen (siehe oben).
+   löschen: Programmordner von Luna löschen, die Website-Daten der Handy-Luna löschen und – falls genutzt – die App-Daten in Google Drive entfernen (siehe oben).
    Bei Fragen schreib an <a href="mailto:iljagaag99@gmail.com">iljagaag99@gmail.com</a>.</p>
 
 <h2>7. Änderungen</h2>
