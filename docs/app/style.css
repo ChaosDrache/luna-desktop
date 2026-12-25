@@ -117,3 +117,10 @@ label.schalter input:checked{background:var(--rosa)}label.schalter input:checked
 .mitte .knoepfe{justify-content:center}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 #buehne *{scrollbar-width:none}
+.wahl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.wahl>button:not(.knopf){min-height:44px;padding:6px 14px;border-radius:14px;background:var(--karte2);color:var(--text);font-size:15px}
+.wahl>button.an{background:var(--lila);color:#fff;font-weight:600}
+.knopf.rot{background:#8a3a4a;color:#fff}
+.reihe{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--leise);font-size:15px}
+.alter{display:grid;gap:10px;margin-top:12px}.alter p{margin:0}
+.feld[type=date]{color-scheme:dark;-webkit-appearance:none;appearance:none}

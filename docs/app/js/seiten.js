@@ -8,6 +8,50 @@ const uhr = ts => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", mi
 const kachel = (e, t, f, zahl) => h("button.kachel", { onclick: f }, h("span", null, e), t, zahl ? h("em.zahl", null, zahl) : null);
 const zeile = (emo, titel, text, rechts, at) => h((at?.onclick ? "button" : "div") + ".zeile", at, h("span.emo", null, emo), h("div", null, h("b", null, titel), text && h("small", null, text)), rechts);
 const reiter = (l, an, f) => h("div.reiter", null, l.map(([k, n]) => h("button" + (k === an ? ".an" : ""), { onclick: () => f(k) }, n)));
+// ---- Einstellungen wie am PC: über dich, Speicher, Sicherung, Spielstände löschen
+const ICH = [["m", "👦 Männlich"], ["w", "👧 Weiblich"], ["d", "🌈 Divers / keine Angabe"]], KARTEN = { ich: ichKarte, speicher: speicherKarte, google: googleKarte, loesch: loeschKarte };
+let alterOffen = false, einstStand = "", einstZeit = 0;                    // einstStand: "" = noch nicht gefragt, "lädt", "da", "weg"
+function karteNeu(a, ...k) { if (a.seite !== "einstellungen") return; for (const n of k.length ? k : Object.keys(KARTEN)) { const alt = document.getElementById("k-" + n); if (alt && !(alt.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) alt.replaceWith(KARTEN[n](a)); } }
+async function einstHolen(a) {
+  if (!a.netz.gekoppelt) { einstStand = ""; return; } if (einstStand === "lädt" || (einstStand === "da" && Date.now() - einstZeit < 60e3)) return; einstStand = "lädt"; karteNeu(a);
+  try { await a.netz.einst(); einstStand = "da"; einstZeit = Date.now(); } catch { einstStand = "weg"; } karteNeu(a);
+}
+/** Etwas an der PC-Luna ändern; bei Fehlern bleibt alles, wie es war. */
+async function einstTun(a, f, gut) { try { const m = await f(); einstStand = "da"; einstZeit = Date.now(); a.toast(m?.x || gut, true); return true; } catch (x) { a.toast(x.message); return false; } finally { document.activeElement?.blur?.(); karteNeu(a); } }
+const pcHinweis = () => h("p", null, einstStand === "weg" ? "Deine PC-Luna antwortet gerade nicht. Sind PC und Luna an?" : "Frage deine PC-Luna …");
+function ichKarte(a) {
+  const n = a.netz, p = n.gekoppelt, e = p ? a.d.pcEinst : null, ich = e?.ich ?? a.d.ich ?? "d";
+  const name = h("input.feld", { value: a.d.name, maxLength: 40, autocomplete: "off", onchange: async x => { const v = x.target.value.trim(); if (!p) { a.d.name = v; a.save(); return a.toast("Gemerkt!", true); } await einstTun(a, () => n.einst({ name: v }), v ? `Okay, ${v}! Gemerkt. 💜` : "Gespeichert!"); } });
+  const wahlIch = h("div.wahl", null, ICH.map(([k, t]) => h("button" + (k === ich ? ".an" : ""), { onclick: async () => { if (k === ich) return; if (!p) { a.d.ich = k; a.save(); return karteNeu(a, "ich"); } await einstTun(a, () => n.einst({ ich: k }), "Gemerkt! 💜"); } }, t)));
+  let alter; if (!p) alter = h("p", null, "Ohne PC-Luna gilt der Jugendschutz. Dein Alter kommt von der PC-Luna, sobald du sie verbindest."); else if (!e) alter = pcHinweis(); else {
+    const geb = h("input.feld", { type: "date", max: new Date().toLocaleDateString("sv") }), pin = h("input.feld", { type: "password", inputMode: "numeric", placeholder: "Eltern-PIN (nur zum Älterstellen)", autocomplete: "off", maxLength: 8 });
+    alter = [h("div.reihe", null, h("span", null, e.alter == null ? "Alter: nicht angegeben (Jugendschutz aktiv)" : `Alter: ${e.alter} Jahre (${e.voll ? "alle Funktionen" : "Jugendschutz aktiv"})${e.pin ? " · 🔒 PIN" : ""}`), e.alter != null && h("button.knopf.leise", { onclick: () => { alterOffen = !alterOffen; karteNeu(a, "ich"); } }, alterOffen ? "Zu" : "Ändern …")), e.alter == null && h("p", null, "Gib dein Geburtsdatum beim ersten Mal am PC ein."),
+      alterOffen && e.alter != null && h("div.alter", null, h("p", null, e.pin ? "Ohne Eltern-PIN kannst du das Alter nur jünger stellen." : "Du kannst das Alter nur jünger stellen, nicht älter. Danach kannst du es nicht zurückstellen, denn am PC ist keine Eltern-PIN eingerichtet."), geb, e.pin && pin,
+        h("button.knopf.rosa.breit", { onclick: async x => { if (!geb.value) return a.toast("Wähl erst dein Geburtsdatum aus."); if (!confirm(`Geburtsdatum auf ${geb.value.split("-").reverse().join(".")} ändern?`)) return; x.target.disabled = true; if (await einstTun(a, () => n.einst({ geb: geb.value, pin: pin.value.trim() }), "Dein Alter ist geändert.")) { alterOffen = false; karteNeu(a, "ich"); } } }, "Speichern"))];
+  }
+  return h("div.karte", { id: "k-ich" }, h("h2", null, "👤 Über dich"), h("p", null, "Wie soll Luna dich nennen?"), name, h("p", { style: "margin-top:12px" }, "Du bist:"), wahlIch, alter);
+}
+function speicherKarte(a) {
+  const e = a.netz.gekoppelt ? a.d.pcEinst : null, hier = h("p", null, "Handy: wird gezählt …"); navigator.storage?.estimate?.().then(s => { hier.textContent = `Handy: ${((s.usage ?? 0) / 1048576).toFixed(1).replace(".", ",")} MB für Luna, ihre Outfits und Spielstände`; }).catch(() => { hier.textContent = "Handy: Dein Browser verrät es nicht."; }); if (!navigator.storage?.estimate) hier.textContent = "Handy: Dein Browser verrät es nicht.";
+  return h("div.karte", { id: "k-speicher" }, h("h2", null, "💾 Speicher"), hier, a.netz.gekoppelt && (e?.gb ? h("p", null, `PC: ${e.gb[0]} von 7,5 GB (Luna ${e.gb[1]} + KI-Modell ${e.gb[2]})`) : pcHinweis()));
+}
+const zeitpunkt = s => s ? new Date(s * 1000).toLocaleString("de", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + " Uhr" : "noch keine";
+function googleKarte(a) {
+  const n = a.netz, e = n.gekoppelt ? a.d.pcEinst : null;
+  return h("div.karte", { id: "k-google" }, h("h2", null, "☁️ Sicherung & Google-Konto"), !n.gekoppelt ? h("p", null, "Die Sicherung macht deine PC-Luna. Verbinde sie zuerst, dann sind auch die Farm und das Café vom Handy dabei.") : !e ? pcHinweis()
+    : [h("p", { style: e.google ? "color:var(--gruen)" : null }, e.google ? `Google: ${e.google}` : "Google ist nicht verbunden. Anmelden geht nur am PC: Einstellungen → „Sicherung & Google-Konto“."), h("p", null, `Letzte Sicherung: ${zeitpunkt(e.last)}`), e.google && h("p", null, `Bei Google: ${zeitpunkt(e.glast)}`),
+      h("button.knopf.breit", { onclick: async x => { x.target.disabled = true; x.target.textContent = "Sichere …"; await einstTun(a, () => a.netz.sichern(), "Gesichert!"); } }, "Jetzt sichern")]);
+}
+function loeschKarte(a) {
+  const n = a.netz, p = n.gekoppelt, e = p ? a.d.pcEinst : null, weg = k => { a.spiel(k, null); delete a.d.spielRev?.[k]; delete a.d.spielNeu?.[k]; a.save(); };
+  const knopf = (k, t, pc) => h("button.knopf.rot", { disabled: pc ? !e?.da?.includes(k) : !a.spiel(k), onclick: async () => {
+    if (!confirm(`${t} wirklich komplett löschen?\n\nDein ganzer Fortschritt dort ist danach weg${pc ? ", auch am PC" : ""}. Erfolge und Mondmünzen bleiben.${pc ? "\n\nDeine PC-Luna legt vorher eine Sicherung an." : "\n\nDavon gibt es keine Sicherung."}`)) return;
+    if (!pc) { weg(k); a.toast(`${t} ist gelöscht.`, true); return karteNeu(a, "loesch"); } if (await einstTun(a, async () => { const m = await n.einst({ t: "loeschen", k }); if (k !== "realm") weg(k); return m; }, `${t} ist gelöscht.`)) karteNeu(a, "loesch");
+  } }, t);
+  return h("div.karte", { id: "k-loesch" }, h("h2", null, "🗑️ Spielstand löschen"), h("p", null, "Erfolge und Mondmünzen bleiben."), p && !e && pcHinweis(),
+    h("div.wahl", null, p ? [knopf("cafe", "Drachen-Café", true), knopf("jump", "Mondsprung (PC)", true), knopf("farm", "Drachenfarm", true), knopf("realm", "Drachenreiche (PC)", true)].concat(knopf2()) : [knopf("cafe", "Drachen-Café"), knopf("farm", "Drachenfarm"), knopf2()]));
+  function knopf2() { return knopf("realm", p ? "Drachenreich (Handy)" : "Drachenreich"); }
+}
 /** Einstellungen: Benachrichtigungen, wenn die App zu oder der Bildschirm aus ist. */
 function glockeKarte(a) {
   const n = a.netz, st = n.glocke, o = n.glockeOpt, tun = async (b, f, gut) => { b.disabled = true; try { await f(); if (gut) a.toast(gut, true); } catch (x) { a.toast(x.message); } a.neu("einstellungen"); };
@@ -131,11 +175,12 @@ export const seiten = {
     const o = a.d.opt, set = k => v => { o[k] = v; a.save(); if (!v && k === "stimme") stille(); }, code = h("input.feld", { placeholder: "Handy-Code vom PC", autocapitalize: "characters", autocomplete: "off", spellcheck: false });
     i.append(h("div.karte", null, h("h2", null, "💻 PC-Luna"), a.netz.gekoppelt ? [h("p", null, h("i.punkt" + (a.netz.pcDa ? ".on" : "")), a.netz.pcDa ? "Verbunden. Deine PC-Luna denkt mit." : "Gekoppelt, aber die PC-Luna antwortet gerade nicht. Ist dein PC an?"), h("button.knopf.leise", { onclick: () => { if (confirm("Verbindung zur PC-Luna trennen?")) { a.netz.trennen(); a.neu(); } } }, "Verbindung trennen")]
       : [h("p", null, "Mit deiner PC-Luna antwortet Luna klug, und Münzen, Freunde, Farm und Café sind dieselben. Öffne am PC „📱 Handy-Luna“ und tippe den Code hier ein."), code, h("button.knopf.rosa.breit", { style: "margin-top:8px", onclick: async e => { const b = e.target; b.disabled = true; b.textContent = "Verbinde …"; try { await a.netz.koppeln(code.value); a.toast("Verbunden mit deiner PC-Luna!", true); if (["aus", "app"].includes(a.netz.glocke)) setTimeout(() => a.toast("🔔 Tipp: Schalte hier gleich die Benachrichtigungen ein."), 1800); a.stimmung("happy", 6); } catch (x) { a.toast(x.message); } a.neu(); } }, "Verbinden")]));
-    i.append(glockeKarte(a));
+    i.append(ichKarte(a), glockeKarte(a));
     const w = h("select.feld", { onchange: e => { o.stimmeId = e.target.value; a.save(); sprich(a, "Hallo! So klinge ich jetzt."); } }, h("option", { value: "" }, "Automatisch"), deutsch().map(s => h("option", { value: s.voiceURI, selected: s.voiceURI === o.stimmeId }, s.name)));
     i.append(h("div.karte", null, h("h2", null, "🔊 Stimme und Ton"), kannSprechen() ? [schalter("Stimme", "Luna spricht mit der deutschen Stimme deines Handys", o.stimme, set("stimme")), schalter("Musik leiser beim Sprechen", "Bei Musik aus anderen Apps entscheidet dein Handy mit", o.leiser, set("leiser")), h("p", { style: "margin-top:10px" }, "Welche Stimme?"), w] : h("p", null, "Dein Browser kann leider nicht sprechen."), schalter("Musik und Töne in den Spielen", null, o.musik, set("musik"))));
-    if (!a.netz.gekoppelt) i.append(h("div.karte", null, h("h2", null, "Dein Name"), h("input.feld", { value: a.d.name, maxLength: 40, autocomplete: "off", onchange: e => { a.d.name = e.target.value.trim(); a.save(); } }))); i.append(h("div.karte", null, schalter("Akku sparen", "Luna bewegt sich etwas weniger flüssig", !!o.sparen, set("sparen"))));
+    i.append(h("div.karte", null, schalter("Akku sparen", "Luna bewegt sich etwas weniger flüssig", !!o.sparen, set("sparen"))));
     const inst = a.alsApp(); if (!inst) i.append(h("div.karte", null, h("h2", null, "📲 Als App anlegen"), h("p", null, /iphone|ipad/i.test(navigator.userAgent) ? "Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Gib den Handy-Code erst danach in der neuen App ein." : "Tippe im Browser-Menü (⋮) auf „App installieren“ oder „Zum Startbildschirm hinzufügen“."), a.instFrage && h("button.knopf.rosa", { onclick: async () => { await a.instFrage.prompt(); a.instFrage = null; a.neu(); } }, "Jetzt installieren")));
+    i.append(speicherKarte(a), googleKarte(a), loeschKarte(a)); einstHolen(a);
     i.append(h("div.karte", null, h("h2", null, "ℹ️ Version"), h("p", null, `Handy-Luna ${a.t.version}${a.d.pcVersion ? ` · PC-Luna ${a.d.pcVersion}` : ""}. Von ChaosDrache.`), h("button.knopf.leise", { onclick: async () => { const r = await navigator.serviceWorker?.getRegistration(); if (!r) return a.toast("Du hast die neueste Version."); await r.update(); a.toast(r.installing || r.waiting ? "Update gefunden – Luna startet neu …" : "Du hast die neueste Version."); if (r.installing || r.waiting) setTimeout(() => location.reload(), 2500); } }, "Nach Update suchen")));
   } },
 };

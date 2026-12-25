@@ -64,7 +64,7 @@ export class Netz {
   glockePruefen(m) { if (m.vapid) this.vapid = m.vapid; if (m.glocke && this.glocke === "ok" && !m.glocke.includes(this.a.d.geraet) && !this.glockeLief) { this.glockeLief = true; this.glockeAnmelden().catch(console.warn); } }
   /** App geht zu: ab jetzt darf der PC klingeln. */
   weg() { if (this.pc && this.a.d.glockeAn) this.anPc({ t: "weg" }).catch(() => { }); }
-  trennen() { this.glockeAbmelden(true); this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; d.voll = false; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
+  trennen() { this.glockeAbmelden(true); this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; delete d.pcEinst; d.voll = false; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
   /** Kleinigkeiten (Streicheln, Füttern, Münzen) sammeln und gebündelt an den PC schicken. */
   tat(art, n = 1) {
     if (!this.pc) return; const l = this.taten.find(t => t[0] === art && typeof n === "number"); if (l) l[1] += n; else this.taten.push([art, n]); this.a.d.taten = this.taten; clearTimeout(this.tz); this.tz = setTimeout(() => this.tatenSenden(), 45e3); // wenige, gebündelte Nachrichten (der Server ist kostenlos und für alle da)
@@ -86,10 +86,13 @@ export class Netz {
   stand(m) {
     this.glockePruefen(m);
     const a = this.a, d = a.d; if (d.paket && m.b?.includes(d.paket.b)) delete d.paket; const lohn = i => a.t.ach.find(x => x[0] === i)?.[6] ?? 0, offen = [...this.taten, ...(d.paket?.l ?? [])], delta = offen.reduce((s, [k, n]) => s + (k === "coins" ? n : k === "erfolg" ? lohn(n) : 0), 0);
-    if (m.coins != null) { d.coins = Math.max(0, m.coins + delta); d.satt = m.satt; d.vorrat = m.vorrat ?? {}; d.toys = Object.fromEntries((m.toys ?? []).map(t => [t, 1])); d.gekauft = m.gekauft ?? []; d.name = m.name ?? ""; d.voll = !!m.voll; if (m.gef) for (const k of ["freude", "naehe", "spass"]) if (m.gef[k] != null) a.feel.n.set(k, m.gef[k]); if (m.ort) d.ort ??= m.ort; this.lehrer = !!m.lehrer; d.pcVersion = m.ver; }
+    if (m.coins != null) { d.coins = Math.max(0, m.coins + delta); d.satt = m.satt; d.vorrat = m.vorrat ?? {}; d.toys = Object.fromEntries((m.toys ?? []).map(t => [t, 1])); d.gekauft = m.gekauft ?? []; d.name = m.name ?? ""; d.voll = !!m.voll; if (!a.darf(d.outfit)) a.anziehen("Bluse und Rock"); if (m.gef) for (const k of ["freude", "naehe", "spass"]) if (m.gef[k] != null) a.feel.n.set(k, m.gef[k]); if (m.ort) d.ort ??= m.ort; this.lehrer = !!m.lehrer; d.pcVersion = m.ver; }
     if (m.pin && m.pin !== this.st.pin) { d.fchat = { pin: m.pin, since: jetzt(), friends: m.friends ?? {}, requests: {}, msgs: {}, unread: {}, presence: {}, blocked: m.blocked ?? [] }; this.verbinden(); } else if (m.friends) { this.st.friends = m.friends; this.st.blocked = m.blocked ?? []; }
     a.anzeige(); a.neu("laden"); a.neu("spielzeug"); a.neu("freunde");
   }
+  // ---------------------------------------------------------------- Einstellungen der PC-Luna
+  async einst(o = {}, sek = 20) { const m = await this.frage({ t: "einst", ...o }, sek); this.a.d.pcEinst = { ...m, id: undefined, re: undefined }; this.a.d.name = m.name; this.a.save(); return m; }
+  async sichern() { return this.einst({ t: "sichern" }, 60); }
   async chat(text) { const m = await this.frage({ t: "chat", x: text.slice(0, 1200) }, 14); return m.x; }
   /** Die PC-Luna malt und legt das Bild verschlüsselt ab. -> [Blob, Hinweis] */
   async malen(x, stil, form) {
