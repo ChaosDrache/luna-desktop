@@ -49,10 +49,11 @@ class App {
     addEventListener("resize", () => this.groesse()); this.groesse();
     document.addEventListener("visibilitychange", () => { if (document.hidden) { this.save(); stille(); if (this.netz.taten.length) this.netz.tatenSenden(); this.netz.pause(); } else { this.letzte = Date.now(); this.netz.weiter(); this.himmel(); } });
     addEventListener("pagehide", () => this.save());
-    setTimeout(() => { $("#laden-schirm").classList.add("weg"); setTimeout(() => $("#laden-schirm").hidden = true, 600); this.begruessen(); }, 150);
+    setTimeout(() => { $("#laden-schirm").classList.add("weg"); setTimeout(() => $("#laden-schirm").hidden = true, 600); this.begruessen(); if (/[?&]installieren/.test(location.search) && !this.alsApp()) { history.replaceState(null, "", location.pathname); this.geh("installieren"); } }, 150);
     this.zaehle("days", tagName(), "set"); this.netz.start(); navigator.storage?.persist?.();
     if ("serviceWorker" in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => { });
   }
+  alsApp() { return matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || !!navigator.standalone; }
   nachholen() {
     const weg = Math.min(30 * 864e5, Math.max(0, Date.now() - this.d.gesehen)) / 1000, frei = Math.max(0, weg - 6 * 3600);
     if (this.d.toys && Object.keys(this.d.toys).length && weg > 1800) { const std = Math.min(12, weg / 3600), t = this.t.toys.filter(t => this.d.toys[t[0]]); for (const x of t) for (const [k, v] of Object.entries(x[5])) this.feel.n.set(k, Math.min(100, this.feel.n.get(k) + Math.min(20, v * .35 * std))); this.spielSatz = wahl(this.t.toylines).replace("{toy}", this.t.with[wahl(t)[0]]); }
