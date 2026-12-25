@@ -41,7 +41,30 @@ export class Netz {
     try { await this.verbinden(); await new Promise(r => setTimeout(r, 1200)); await this.frage({ t: "hallo", neu: 1 }, 20); this.a.save(); await this.verbinden(); }
     catch (e) { this.pc = this.a.d.pc = alt; this.a.d.fchat = altPin; this.verbinden(); throw e; }
   }
-  trennen() { this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; d.voll = false; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
+  // ---------------------------------------------------------------- Benachrichtigungen (Web Push), wenn Luna zu ist
+  /** "ok", "aus", "pc" (nicht gekoppelt), "app" (iPhone: erst installieren), "nein" (geht nicht), "gesperrt" */
+  get glocke() {
+    if (!this.pc) return "pc"; if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? (this.a.alsApp() ? "nein" : "app") : "nein";
+    return Notification.permission === "denied" ? "gesperrt" : this.a.d.glockeAn && Notification.permission === "granted" ? "ok" : "aus";
+  }
+  get glockeOpt() { return this.a.d.glockeOpt ??= { freunde: true, text: true, luna: true, farm: true }; }
+  async glockeAnmelden(test) {
+    if (await Notification.requestPermission() !== "granted") throw new Error("Du hast Benachrichtigungen nicht erlaubt.");
+    if (!this.vapid) { await this.frage({ t: "hallo" }, 15); if (!this.vapid) throw new Error("Deine PC-Luna ist zu alt. Starte sie neu, damit sie sich aktualisiert."); }
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, n) => setTimeout(() => n(new Error("Luna ist noch nicht fertig geladen. Schließ die App und versuch's nochmal.")), 12e3))]), key = C.unb64url(this.vapid); let s = await reg.pushManager.getSubscription();
+    if (s && (!s.options.applicationServerKey || C.b64url(new Uint8Array(s.options.applicationServerKey)) !== this.vapid)) { await s.unsubscribe(); s = null; }
+    if (!s) try { s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); } catch (e) { console.warn(e); throw new Error("Dein Browser konnte sich nicht für Benachrichtigungen anmelden."); }
+    const j = s.toJSON(); await this.frage({ t: "melden", abo: { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth }, opt: this.glockeOpt, test: test ? 1 : 0 }, 20); this.a.d.glockeAn = true; this.a.save();
+  }
+  async glockeAbmelden(still) {
+    this.a.d.glockeAn = false; this.a.save(); if (!still) this.anPc({ t: "meldenaus" }).catch(() => { });
+    try { const r = await navigator.serviceWorker?.getRegistration(); await (await r?.pushManager?.getSubscription())?.unsubscribe(); } catch (e) { console.warn(e); }
+  }
+  /** Kennt der PC dieses Handy noch? Sonst leise neu anmelden (höchstens einmal pro Start). */
+  glockePruefen(m) { if (m.vapid) this.vapid = m.vapid; if (m.glocke && this.glocke === "ok" && !m.glocke.includes(this.a.d.geraet) && !this.glockeLief) { this.glockeLief = true; this.glockeAnmelden().catch(console.warn); } }
+  /** App geht zu: ab jetzt darf der PC klingeln. */
+  weg() { if (this.pc && this.a.d.glockeAn) this.anPc({ t: "weg" }).catch(() => { }); }
+  trennen() { this.glockeAbmelden(true); this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; d.voll = false; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
   /** Kleinigkeiten (Streicheln, Füttern, Münzen) sammeln und gebündelt an den PC schicken. */
   tat(art, n = 1) {
     if (!this.pc) return; const l = this.taten.find(t => t[0] === art && typeof n === "number"); if (l) l[1] += n; else this.taten.push([art, n]); this.a.d.taten = this.taten; clearTimeout(this.tz); this.tz = setTimeout(() => this.tatenSenden(), 45e3); // wenige, gebündelte Nachrichten (der Server ist kostenlos und für alle da)
@@ -61,6 +84,7 @@ export class Netz {
     if (w) { delete this.warte[m.re]; m.t === "nein" ? w.no(new Error(m.x || "Das hat nicht geklappt.")) : w.ok(m); }
   }
   stand(m) {
+    this.glockePruefen(m);
     const a = this.a, d = a.d; if (d.paket && m.b?.includes(d.paket.b)) delete d.paket; const lohn = i => a.t.ach.find(x => x[0] === i)?.[6] ?? 0, offen = [...this.taten, ...(d.paket?.l ?? [])], delta = offen.reduce((s, [k, n]) => s + (k === "coins" ? n : k === "erfolg" ? lohn(n) : 0), 0);
     if (m.coins != null) { d.coins = Math.max(0, m.coins + delta); d.satt = m.satt; d.vorrat = m.vorrat ?? {}; d.toys = Object.fromEntries((m.toys ?? []).map(t => [t, 1])); d.gekauft = m.gekauft ?? []; d.name = m.name ?? ""; d.voll = !!m.voll; if (m.gef) for (const k of ["freude", "naehe", "spass"]) if (m.gef[k] != null) a.feel.n.set(k, m.gef[k]); if (m.ort) d.ort ??= m.ort; this.lehrer = !!m.lehrer; d.pcVersion = m.ver; }
     if (m.pin && m.pin !== this.st.pin) { d.fchat = { pin: m.pin, since: jetzt(), friends: m.friends ?? {}, requests: {}, msgs: {}, unread: {}, presence: {}, blocked: m.blocked ?? [] }; this.verbinden(); } else if (m.friends) { this.st.friends = m.friends; this.st.blocked = m.blocked ?? []; }

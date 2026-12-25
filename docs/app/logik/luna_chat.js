@@ -54,7 +54,7 @@ export async function unseal(pin, text) {
 // ------------------------------------------------------------------ Netz
 export class NetError extends Error { constructor(st) { super(st === 429 ? "Zu viele Nachrichten – der kostenlose Dienst macht eine Pause." : "Keine Verbindung."); this.status = st; } }
 export async function post(topic, body) {
-  let r; try { r = await fetch(PC_SERVER + "/" + topic, { method: "POST", body, headers: { "Content-Type": "text/plain" } }); } catch { throw new NetError(0); }
+  let r; try { r = await fetch(PC_SERVER + "/" + topic, { method: "POST", body, keepalive: true, headers: { "Content-Type": "text/plain" } }); } catch { throw new NetError(0); }
   if (!r.ok) throw new NetError(r.status);
 }
 export async function poll(topic, since) {
@@ -77,6 +77,7 @@ export async function fetchBox(pin, since) {
 }
 export const getPresence = async pin => latest(pin, await sub(pin, "presence"), "presence");
 export const isOnline = p => !!p && p.state === "online" && now() - p.ts < ONLINE_FOR;
+export const b64url = b => b64(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), unb64url = s => unb64(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4));
 // ------------------------------------------------------------------ Packen (wie zlib am PC)
 async function pipe(b, s) { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer()); }
 export const zip = async obj => b64(await pipe(enc.encode(JSON.stringify(obj)), new CompressionStream("deflate")));

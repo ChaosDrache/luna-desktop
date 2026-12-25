@@ -10,3 +10,18 @@ self.addEventListener("fetch", e => {
   if (/\/(modelle|bilder)\//.test(u.pathname)) e.respondWith(caches.match(e.request).then(r => r ?? fetch(e.request).then(merken)));
   else e.respondWith(fetch(e.request, { cache: "no-cache" }).then(merken).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r ?? (e.request.mode === "navigate" ? caches.match("index.html") : Response.error()))));
 });
+// ---- Benachrichtigungen: die PC-Luna schickt {t: Titel, x: Text, u: Ziel in der App, g: Gruppe}
+const IOS = /iphone|ipad|ipod|macintosh/i.test(self.navigator.userAgent) && !/chrome|firefox/i.test(self.navigator.userAgent);
+const fenster = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
+self.addEventListener("push", e => e.waitUntil((async () => {
+  let m = {}; try { m = e.data?.json() ?? {}; } catch { /* unlesbar: allgemeiner Text */ }
+  if (!IOS && m.g !== "test" && (await fenster()).some(c => c.visibilityState === "visible")) return; // Luna ist offen und zeigt es selbst (Apple verlangt immer eine Anzeige)
+  await self.registration.showNotification(String(m.t || "Luna 💜"), { body: String(m.x || "Schau mal bei mir vorbei!"), tag: "luna-" + (m.g || "x"), renotify: true, icon: "bilder/app-192.png", badge: "bilder/glocke.png", lang: "de", vibrate: [80, 60, 80], data: { u: String(m.u || "") } });
+})()));
+self.addEventListener("notificationclick", e => {
+  e.notification.close(); const u = e.notification.data?.u ?? "";
+  e.waitUntil((async () => {
+    const c = (await fenster()).find(c => c.url.startsWith(self.registration.scope)); if (c) { try { await c.focus(); c.postMessage({ auf: u }); return; } catch { /* dann neu öffnen */ } }
+    await self.clients.openWindow("./?auf=" + encodeURIComponent(u));
+  })());
+});

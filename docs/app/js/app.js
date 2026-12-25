@@ -2,6 +2,7 @@
 import { D, fromJS, toJS } from "../logik/py.js";
 import { Feelings, FEELINGS } from "../logik/luna_feelings.js";
 import * as DL from "../logik/luna_daylight.js";
+import * as C from "../logik/luna_chat.js";
 import { Figur, Bewegung } from "./figur.js";
 import { seiten } from "./seiten.js";
 import { Netz } from "./netz.js";
@@ -47,11 +48,17 @@ class App {
     } catch (e) { console.error(e); this.fig = null; this.toast("3D-Luna konnte nicht geladen werden: " + e.message); $("#luna").replaceWith(h("img", { id: "luna", src: `bilder/outfits/${slug(this.d.outfit)}.webp`, style: "object-fit:contain;padding:22vh 0 14vh" })); }
     bar(1); this.nachholen(); this.menue(); this.zeichnen(); this.zeit(); this.anzeige(); this.himmel(); setInterval(() => this.sekunde(), 1000); this.letzte = Date.now();
     addEventListener("resize", () => this.groesse()); this.groesse();
-    document.addEventListener("visibilitychange", () => { if (document.hidden) { this.save(); stille(); if (this.netz.taten.length) this.netz.tatenSenden(); this.netz.pause(); } else { this.letzte = Date.now(); this.netz.weiter(); this.himmel(); } });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { this.save(); stille(); if (this.netz.taten.length) this.netz.tatenSenden(); this.netz.weg(); this.netz.pause(); } else { this.letzte = Date.now(); this.netz.weiter(); this.himmel(); } });
     addEventListener("pagehide", () => this.save());
-    setTimeout(() => { $("#laden-schirm").classList.add("weg"); setTimeout(() => $("#laden-schirm").hidden = true, 600); this.begruessen(); if (/[?&]installieren/.test(location.search) && !this.alsApp()) { history.replaceState(null, "", location.pathname); this.geh("installieren"); } }, 150);
+    setTimeout(() => { $("#laden-schirm").classList.add("weg"); setTimeout(() => $("#laden-schirm").hidden = true, 600); this.begruessen(); if (/[?&]installieren/.test(location.search) && !this.alsApp()) { history.replaceState(null, "", location.pathname); this.geh("installieren"); } const auf = new URLSearchParams(location.search).get("auf"); if (auf !== null) { history.replaceState(null, "", location.pathname); this.auf(auf); } }, 150);
+    navigator.serviceWorker?.addEventListener("message", e => { if (typeof e.data?.auf === "string") this.auf(e.data.auf); });
     this.zaehle("days", tagName(), "set"); this.netz.start(); navigator.storage?.persist?.();
     if ("serviceWorker" in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => { });
+  }
+  /** Benachrichtigung angetippt: gleich an die richtige Stelle. */
+  auf(ziel) {
+    this.netz.tat("klick"); if (this.buehne) return; const [s, pin] = ziel.split(":"), p = pin && C.norm_pin(pin);
+    if (s === "freund" && p && (this.netz.st.friends[p] || this.netz.st.msgs[p])) this.geh("freund", p); else if (s === "freund") this.geh("freunde"); else if (s === "farm") this.geh("spiele"); else if (["chat", "laden"].includes(s)) this.geh(s); else if (this.seite) this.zu();
   }
   alsApp() { return matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || !!navigator.standalone; }
   nachholen() {
