@@ -124,3 +124,7 @@ label.schalter input:checked{background:var(--rosa)}label.schalter input:checked
 .reihe{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--leise);font-size:15px}
 .alter{display:grid;gap:10px;margin-top:12px}.alter p{margin:0}
 .feld[type=date]{color-scheme:dark;-webkit-appearance:none;appearance:none}
+.fotos{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.fotos img{max-width:min(100%,220px);max-height:220px;border-radius:12px;display:block}.fotos img:not(:only-child){width:calc(50% - 3px);height:110px;object-fit:cover}
+.ablage{display:flex;gap:10px;width:100%;padding:10px 12px 0;overflow-x:auto}.ablage div{position:relative;flex:none}.ablage img{width:72px;height:72px;object-fit:cover;border-radius:12px;display:block}
+.ablage button{position:absolute;right:-6px;top:-6px;width:30px;height:30px;border-radius:50%;background:#e5484d;color:#fff;font-size:14px}
+.gross{position:fixed;inset:0;z-index:90;background:#000d;display:flex;align-items:center;justify-content:center}.gross img{max-width:100%;max-height:100%}

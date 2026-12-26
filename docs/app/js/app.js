@@ -8,6 +8,7 @@ import { seiten } from "./seiten.js";
 import { Netz } from "./netz.js";
 import { KI } from "./ki.js";
 import { sprich, stille } from "./stimme.js";
+import { aufraeumen } from "./fotos.js";
 
 export const $ = s => document.querySelector(s);
 /** Kleine Bauhilfe: h("div.karte", {onclick}, "Text", kind …) – Text wird nie als HTML gelesen. */
@@ -53,7 +54,7 @@ class App {
     addEventListener("pagehide", () => this.save());
     setTimeout(() => { $("#laden-schirm").classList.add("weg"); setTimeout(() => $("#laden-schirm").hidden = true, 600); this.begruessen(); if (/[?&]installieren/.test(location.search) && !this.alsApp()) { history.replaceState(null, "", location.pathname); this.geh("installieren"); } const auf = new URLSearchParams(location.search).get("auf"); if (auf !== null) { history.replaceState(null, "", location.pathname); this.auf(auf); } }, 150);
     navigator.serviceWorker?.addEventListener("message", e => { if (typeof e.data?.auf === "string") this.auf(e.data.auf); });
-    this.zaehle("days", tagName(), "set"); this.netz.start(); navigator.storage?.persist?.();
+    this.zaehle("days", tagName(), "set"); this.netz.start(); aufraeumen(this.d.verlauf); navigator.storage?.persist?.();
     if ("serviceWorker" in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => { });
   }
   /** Benachrichtigung angetippt: gleich an die richtige Stelle. */

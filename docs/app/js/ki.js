@@ -77,7 +77,7 @@ JETZT: ${WT[j.getDay()]}, ${j.toLocaleDateString("de-DE", { day: "numeric", mont
   }
   verlauf() {
     const l = [{ role: "system", content: this.regeln() }, ...BEISPIELE.map((content, i) => ({ role: i % 2 ? "assistant" : "user", content }))], n = l.length; for (const m of this.a.d.verlauf.filter(m => m.r === "ich" || m.r === "luna").slice(-7)) {
-      const role = m.r === "ich" ? "user" : "assistant", x = m.t.replace(/^🎙 /u, "").slice(0, 400), v = l.at(-1); if (l.length === n && role !== "user") continue; if (v.role === role) v.content += "\n" + x; else l.push({ role, content: x });
+      const role = m.r === "ich" ? "user" : "assistant", x = (m.t || "(zeigt dir ein Bild)").replace(/^🎙 /u, "").slice(0, 400), v = l.at(-1); if (l.length === n && role !== "user") continue; if (v.role === role) v.content += "\n" + x; else l.push({ role, content: x });
     } return l;
   }
   /** Antwort auf die letzte Nachricht im Verlauf oder null, wenn die KI hier nicht kann. */

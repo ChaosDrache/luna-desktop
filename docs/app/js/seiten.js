@@ -1,4 +1,5 @@
 // Alle Seiten der Handy-Luna (außer den Spielen)
+import * as F from "./fotos.js";
 import { $, h, geste, wahl, slug, SPERRE } from "./app.js";
 import * as C from "../logik/luna_chat.js";
 import { FEELINGS } from "../logik/luna_feelings.js";
@@ -109,6 +110,14 @@ async function wetterHolen(o) {
 const wetterSatz = (c, mx) => c >= 95 ? "Gewitter! *versteckt sich unter den Flügeln* Heute bleib ich lieber drinnen." : [71, 73, 75, 77, 85, 86].includes(c) ? "Schnee! ❄️ Ich will eine Schneeballschlacht machen!" : c >= 51 ? "Nimm einen Regenschirm mit! ☔ Meine Flügel werden sonst ganz nass." : mx >= 28 ? "Puh, ganz schön heiß! Viel trinken nicht vergessen! 🥤" : mx <= 2 ? "Brrr, eiskalt! Zieh dich warm an – Schal und Mütze! 🧣" : c <= 1 ? "Perfektes Wetter zum Fliegen! *breitet die Flügel aus*" : "Ganz okayes Wetter heute. 🌥️";
 
 let ohr = null, erfolgBereich = null;
+/** Luna Bilder zeigen: ansehen kann sie nur die PC-Luna. */
+async function bilderSenden(a, text) {
+  const nein = a.netz.bilderNein; if (nein) return a.toast(nein); if (a.denkt) return a.toast("Luna überlegt noch. Einen Moment!"); const fotos = a.fotos, v = a.d.verlauf; a.fotos = []; a.denkt = "bild"; a.entwurf = "";
+  const m = { r: "ich", t: text, ts: Date.now(), img: await F.merken(fotos) }; v.push(m); if (v.length > 200) v.splice(0, v.length - 200); a.feel.on_chat(); a.zaehle("chat"); a.save(); a.neu("chat"); let ant, sys;
+  try { ant = await a.netz.chatBilder(text, fotos); a.d.pcAus = 0; }
+  catch (e) { console.warn(e); if (e.frage) { sys = "Dein PC ist gerade aus. Luna schaut sich das Bild an, wenn sie dort in den nächsten 3 Stunden startet."; ant = "*legt das Bild ganz vorsichtig bereit* Das schau ich mir an, sobald ich am PC wach bin! 💜"; } else sys = e.message; }
+  a.denkt = false; if (sys) v.push({ r: "sys", t: sys, ts: Date.now() }); if (ant) v.push({ r: "luna", t: ant, ts: Date.now() }); a.save(); a.neu("chat"); if (!ant) return; if (a.seite !== "chat") a.sagen(ant); else if (a.d.opt.stimme) sprich(a, ant);
+}
 async function chatSenden(a, text, gesprochen) {
   const v = a.d.verlauf, neu = (r, t) => { v.push({ r, t, ts: Date.now() }); if (v.length > 200) v.splice(0, v.length - 200); a.neu("chat"); }; neu("ich", (gesprochen ? "🎙 " : "") + text); a.feel.on_chat(); a.zaehle("chat"); a.denkt = true; a.neu("chat"); let ant;
   const ki = a.ki.bereit, pc = a.netz.gekoppelt && !(ki && a.netz.lage === "aus"); let frage;
@@ -117,7 +126,7 @@ async function chatSenden(a, text, gesprochen) {
   if (!ant) { await new Promise(r => setTimeout(r, 700)); ant = a.netz.einfach(text); } else if (pc && !frage) a.d.pcAus = 0; a.denkt = false; neu("luna", ant); a.save(); if (a.seite === "chat") { if (a.d.opt.stimme) sprich(a, ant); } else a.sagen(ant);
 }
 function eingabe(at, senden, extra) {
-  const f = h("textarea.feld", { rows: 1, maxLength: at.max, placeholder: at.text, enterKeyHint: "send", value: at.wert ?? "", oninput: e => at.merk?.(e.target.value) }), los = () => { const t = f.value.trim(); if (!t) return; f.value = ""; at.merk?.(""); senden(t); };
+  const f = h("textarea.feld", { rows: 1, maxLength: at.max, placeholder: at.text, enterKeyHint: "send", value: at.wert ?? "", oninput: e => at.merk?.(e.target.value) }), los = () => { const t = f.value.trim(); if (!t && !at.leer?.()) return; f.value = ""; at.merk?.(""); senden(t); };
   f.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); los(); } }); return [h("div.eingabe", null, extra?.(f), f, h("button.rund.rosa", { onclick: los, "aria-label": "Senden" }, "➤")), f];
 }
 
@@ -125,9 +134,9 @@ export const seiten = {
   chat: { titel: "Chat mit Luna", bau(a, i) {
     i.className = "chat"; if (a.netz.lage !== "da") a.ki.vorbereiten(); $("#kopf-extra").append(h("small", { id: "chat-pc", style: "color:var(--leise)" }, chatPc(a)));
     const v = h("div.verlauf"), l = a.d.verlauf; if (!l.length) v.append(h("div.msg.sys", null, a.netz.gekoppelt ? "Schreib Luna etwas! Deine PC-Luna denkt mit." : "Schreib Luna etwas! Für kluge Antworten lade in den Einstellungen die „KI auf dem Handy“ oder verbinde deine PC-Luna."));
-    for (const m of l) v.append(h("div.msg" + (m.r === "ich" ? ".ich" : m.r === "sys" ? ".sys" : ""), null, geste(m.t), m.r !== "sys" && h("small", null, uhr(m.ts)))); if (a.denkt) v.append(h("div.msg", null, h("i", null, "Luna überlegt …")));
-    const alt = document.activeElement?.closest?.(".eingabe"), [e, f] = eingabe({ max: 1000, text: "Schreib Luna …", wert: a.entwurf, merk: t => a.entwurf = t }, t => { stille(); a.entwurf = ""; chatSenden(a, t); }, feld => kannHoeren() && h("button.rund" + (ohr ? ".an" : ""), { "aria-label": "Sprechen", onclick: ev => { if (ohr) { ohr.stop(); return; } stille(); const b = ev.currentTarget; b.classList.add("an"); ohr = hoer((t, warum) => { ohr = null; b.classList.remove("an"); feld.value = a.entwurf ?? ""; if (warum) a.toast(warum); else if (t) chatSenden(a, t, true); }, t => feld.value = t); } }, "🎙"));
-    i.append(v, e); v.scrollTop = 1e9; if (a.offenerChat || alt) f.focus({ preventScroll: true }); a.offenerChat = true;
+    for (const m of l) v.append(h("div.msg" + (m.r === "ich" ? ".ich" : m.r === "sys" ? ".sys" : ""), null, m.img?.length ? F.zeigen(m.img) : null, geste(m.t), m.r !== "sys" && h("small", null, uhr(m.ts)))); if (a.denkt) v.append(h("div.msg", null, h("i", null, a.denkt === "bild" ? "Luna schaut genau hin … das kann ein paar Minuten dauern." : "Luna überlegt …")));
+    const alt = document.activeElement?.closest?.(".eingabe"), [e, f] = eingabe({ max: 1000, text: a.fotos?.length ? "Frag etwas dazu …" : "Schreib Luna …", wert: a.entwurf, merk: t => a.entwurf = t, leer: () => a.fotos?.length }, t => { stille(); if (a.fotos?.length) { a.entwurf = t; bilderSenden(a, t); a.neu("chat"); return; } a.entwurf = ""; chatSenden(a, t); }, feld => [h("button.rund", { "aria-label": "Bild schicken", onclick: () => { const n = a.netz.bilderNein; if (n) a.toast(n); else if ((a.fotos?.length ?? 0) >= F.MAX) a.toast(`Höchstens ${F.MAX} Bilder auf einmal.`); else F.aussuchen(a); } }, "🖼️"), kannHoeren() && h("button.rund" + (ohr ? ".an" : ""), { "aria-label": "Sprechen", onclick: ev => { if (ohr) { ohr.stop(); return; } stille(); const b = ev.currentTarget; b.classList.add("an"); ohr = hoer((t, warum) => { ohr = null; b.classList.remove("an"); feld.value = a.entwurf ?? ""; if (warum) a.toast(warum); else if (t) chatSenden(a, t, true); }, t => feld.value = t); } }, "🎙")]);
+    i.append(v, F.ablage(a) ?? "", e); v.scrollTop = 1e9; const auf = Date.now(); v.addEventListener("load", () => { if (Date.now() - auf < 3000) v.scrollTop = 1e9; }, true); if (a.offenerChat || alt) f.focus({ preventScroll: true }); a.offenerChat = true;
   } },
   laden: { titel: "Füttern & Laden", bau(a, i) {
     const d = a.d; i.append(h("div.karte", null, h("h2", null, `🪙 ${d.coins} Mondmünzen`), h("p", null, `Luna ist zu ${Math.round(d.satt)} % satt. ${a.netz.gekoppelt ? "Münzen und Vorrat sind dieselben wie am PC." : "Für jede halbe Stunde mit Luna gibt es eine Münze, für Erfolge mehr."}`), h("div.balken", { style: "width:100%" }, h("i", { style: `width:${d.satt}%` }))), h("button.zeile", { onclick: () => a.geh("spielzeug") }, h("span.emo", null, "🧸"), h("div", null, h("b", null, "Spielzeug-Laden"), h("small", null, "Damit Luna sich nicht langweilt")), "›"));

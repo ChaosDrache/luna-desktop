@@ -51,7 +51,7 @@ export class Netz {
   }
   // ---------------------------------------------------------------- PC-Luna
   async anPc(o) { if (!this.pc) throw new Error("Nicht gekoppelt."); const m = { v: 1, id: nid(), ts: jetzt(), g: this.a.d.geraet ??= nid(), ...o }; await this.senden(await C.sub(this.pc.code, "handy-pc"), await C.seal(this.pc.code, m)); return m.id; }
-  frage(o, sek = 15) { return new Promise((ok, no) => { this.anPc(o).then(id => { const z = setTimeout(() => { delete this.warte[id]; if (!document.hidden) { this.pcZeit = 0; this.melden(); } no(Object.assign(new Error("Deine PC-Luna antwortet nicht. Ist sie an?"), { frage: id })); }, sek * 1000); this.warte[id] = { ok: x => { clearTimeout(z); ok(x); }, no: x => { clearTimeout(z); no(x); }, mehr: () => { clearTimeout(z); setTimeout(() => { if (this.warte[id]) { delete this.warte[id]; no(new Error("Deine PC-Luna braucht zu lange.")); } }, 170e3); } }; }, no); }); }
+  frage(o, sek = 15) { return new Promise((ok, no) => { this.anPc(o).then(id => { let z = setTimeout(() => { delete this.warte[id]; if (!document.hidden) { this.pcZeit = 0; this.melden(); } no(Object.assign(new Error("Deine PC-Luna antwortet nicht. Ist sie an?"), { frage: id })); }, sek * 1000); this.warte[id] = { ok: x => { clearTimeout(z); ok(x); }, no: x => { clearTimeout(z); no(x); }, mehr: sek => { clearTimeout(z); z = setTimeout(() => { if (this.warte[id]) { delete this.warte[id]; no(new Error("Deine PC-Luna braucht zu lange.")); } }, (sek ?? 170) * 1000); } }; }, no); }); }
   async koppeln(code) {
     code = C.norm_pin(code); if (!code) throw new Error("Der Code hat 12 Zeichen, z. B. K7QX-M2RT-PA4N."); const alt = this.pc, altPin = this.st;
     if (!alt) this.a.d.allein = { coins: this.a.d.coins, fchat: this.a.d.fchat }; this.pc = this.a.d.pc = { code };
@@ -97,7 +97,7 @@ export class Netz {
     const war = this.pcDa; this.pcZeit = m.ts * 1000; this.a.d.pcTs = Math.max(this.a.d.pcTs ?? 0, m.ts); if (!war && this.pcDa) { this.melden(); if (m.t !== "tschuess") setTimeout(() => this.nachreichen(), 1500); } const w = this.warte[m.re], a = this.a, d = a.d;
     if (m.t === "stand") this.stand(m); if (m.t === "tschuess") { this.pcZeit = 0; this.melden(); return; }
     if (m.t === "getrennt") { a.toast("Deine PC-Luna hat die Verbindung getrennt."); this.trennen(); return; }
-    if (m.t === "da") { w?.mehr(); return; } if (m.t === "kopie") return this.kopie(m);
+    if (m.t === "da") { w?.mehr(m.l); return; } if (m.t === "kopie") return this.kopie(m);
     if (m.t === "antwort" && !w) { if (d.selbst?.includes(m.re)) return; d.verlauf.push({ r: "luna", t: m.x, ts: Date.now() }); a.save(); if (a.seite === "chat") a.neu("chat"); else a.sagen(m.x); return; }
     if (w) { delete this.warte[m.re]; m.t === "nein" ? w.no(new Error(m.x || "Das hat nicht geklappt.")) : w.ok(m); }
   }
@@ -126,6 +126,20 @@ export class Netz {
   async einst(o = {}, sek = 20) { const m = await this.frage({ t: "einst", ...o }, sek); this.a.d.pcEinst = { ...m, id: undefined, re: undefined }; this.a.d.name = m.name; this.a.save(); return m; }
   async sichern() { return this.einst({ t: "sichern" }, 60); }
   async chat(text) { const m = await this.frage({ t: "chat", x: text.slice(0, 1200) }, this.lage === "aus" ? 4 : 14); return m.x; }
+  /** Bilder zeigen: jedes geht verschlüsselt auf den Nachrichten-Server (löscht es nach etwa 3 Stunden), der PC holt es ab. */
+  async chatBilder(text, fotos) {
+    const b = []; for (const f of fotos) b.push(await this.bildHoch(f.b)); const m = await this.frage({ t: "chat", x: text.slice(0, 1200), b }, this.lage === "aus" ? 6 : 20); return m.x;
+  }
+  async bildHoch(blob) {
+    const roh = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < roh.length; i += 8192) s += String.fromCharCode(...roh.subarray(i, i + 8192)); const body = await C.seal(this.pc.code, { b: btoa(s) }); let r;
+    try { r = await fetch(`${C.PC_SERVER}/${await C.sub(this.pc.code, "bild")}`, { method: "PUT", body, headers: { Filename: "b.txt" } }); } catch { throw new Error("Das Bild konnte nicht verschickt werden. Hast du Internet?"); }
+    if (!r.ok) throw new Error(r.status === 429 || r.status === 413 ? "Der kostenlose Server nimmt gerade keine Bilder mehr an. Versuch es später nochmal." : "Das Bild konnte nicht verschickt werden."); const u = (await r.json()).attachment?.url; if (!u) throw new Error("Das Bild konnte nicht verschickt werden."); return u;
+  }
+  /** Bilder ansehen kann die PC-Luna ab 1.95.0. -> Grund, warum es nicht geht, sonst "" */
+  get bilderNein() {
+    if (!this.pc) return "Bilder ansehen kann nur deine PC-Luna. Verbinde sie zuerst in den Einstellungen."; const v = String(this.a.d.pcVersion ?? "0").split(".").map(Number);
+    return v[0] > 1 || (v[0] === 1 && v[1] >= 95) ? "" : "Deine PC-Luna ist dafür noch zu alt. Starte sie am PC neu, damit sie sich aktualisiert.";
+  }
   /** Die PC-Luna malt und legt das Bild verschlüsselt ab. -> [Blob, Hinweis] */
   async malen(x, stil, form) {
     const m = await this.frage({ t: "malen", x, stil, form }, 20); if (!String(m.u).startsWith(C.PC_SERVER + "/file/")) throw new Error("Das Bild ist nicht angekommen."); const r = await fetch(m.u); if (!r.ok) throw new Error("Das Bild ist nicht angekommen.");
