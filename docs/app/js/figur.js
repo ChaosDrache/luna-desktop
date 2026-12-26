@@ -138,7 +138,7 @@ export class Figur {
     const m = this.m; if (!m) return; const hb = m.h.hb; for (let i = 0; i < m.lr.length; i++) { m.lr[i] = m.rr[i]; m.lt[i] = m.rt[i]; }
     if (rots._dy) m.lt[hb.hips] = plus(m.lt[hb.hips], [0, rots._dy, 0]);
     for (const k in rots) { const i = hb[k]; if (i !== undefined) m.lr[i] = mul(m.rr[i], mul(tr(m.rw[i]), mul(rots[k], m.rw[i]))); }
-    this.world(); if (dt > 0) { this.springs(Math.min(dt, .04)); this.world(); }
+    this.world(); if (dt > 0) { const n = Math.min(3, Math.ceil(dt / .04)); for (let i = 0; i < n; i++) this.springs(Math.min(dt / n, .04)); this.world(); }
     this.face(ex); this.tail(t);
   }
   springs(dt) {

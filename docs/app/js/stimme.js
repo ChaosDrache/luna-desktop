@@ -1,5 +1,5 @@
 // Lunas Stimme am Handy (deutsche Stimme des Geräts), Zuhören und leise Spielmusik
-let stimmen = [], ctx = null, laut = null, spielt = null;
+let stimmen = [], ruhe = 0, ctx = null, laut = null, spielt = null;
 const holen = () => { stimmen = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)); };
 if ("speechSynthesis" in window) { holen(); speechSynthesis.addEventListener?.("voiceschanged", holen); }
 export const kannSprechen = () => "speechSynthesis" in window;
@@ -21,10 +21,10 @@ export function hoer(fertig, zwischen) { const o = new Ohr(); o.lang = "de-DE"; 
 // ---------------------------------------------------------------- Kleine Melodie für die Spiele (selbst erzeugt)
 const TON = [0, 2, 4, 7, 9, 12, 14, 16];
 export function musikAn(app, stil = 0) {
-  musikAus(); if (!app.d.opt.musik) return; const A = window.AudioContext ?? window.webkitAudioContext; if (!A) return; ctx ??= new A(); ctx.resume(); laut = ctx.createGain(); laut.gain.value = .07; laut.connect(ctx.destination);
+  musikAus(); if (!app.d.opt.musik) return; const A = window.AudioContext ?? window.webkitAudioContext; if (!A) return; clearTimeout(ruhe); ctx ??= new A(); ctx.resume(); laut = ctx.createGain(); laut.gain.value = .07; laut.connect(ctx.destination);
   const g = [220, 261.6, 196][stil], tempo = [.42, .34, .5][stil]; let z = ctx.currentTime + .1, i = 0, n = 3;
   const ton = (f, t, d, v, typ) => { const o = ctx.createOscillator(), k = ctx.createGain(); o.type = typ; o.frequency.value = f; k.gain.setValueAtTime(0, t); k.gain.linearRampToValueAtTime(v, t + .03); k.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(k).connect(laut); o.start(t); o.stop(t + d + .05); };
   spielt = setInterval(() => { while (z < ctx.currentTime + .6) { if (i % 8 === 0) ton(g / 2 * 2 ** ([0, 9, 5, 7][(i >> 3) % 4] / 12), z, tempo * 7, .5, "sine"); if (Math.random() < .72) { n = Math.max(0, Math.min(7, n + Math.floor(Math.random() * 5) - 2)); ton(g * 2 ** (TON[n] / 12), z, tempo * 2.2, .3, "triangle"); } z += tempo; i++; } }, 200);
 }
-export function musikAus() { clearInterval(spielt); spielt = null; if (laut) { laut.gain.setTargetAtTime(0, ctx.currentTime, .1); laut = null; } }
+export function musikAus() { clearInterval(spielt); spielt = null; if (laut) { laut.gain.setTargetAtTime(0, ctx.currentTime, .1); laut = null; } clearTimeout(ruhe); if (ctx) ruhe = setTimeout(() => ctx.suspend().catch(() => { }), 800); }
 export function klang(app, f = 660, d = .12) { if (!app.d.opt.musik || !ctx) return; const o = ctx.createOscillator(), k = ctx.createGain(); o.frequency.value = f; k.gain.setValueAtTime(.08, ctx.currentTime); k.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + d); o.connect(k).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + d); }

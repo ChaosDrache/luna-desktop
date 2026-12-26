@@ -93,13 +93,23 @@ class App {
   stimmung(m, sek = 4) { this.s.mood = m; this.stimmungBis = Date.now() + sek * 1000; }
   himmel() { const s = DL.state(Date.now() / 1000, this.d.ort?.lat ?? 51, this.d.ort?.lon ?? 10), c = a => `rgb(${a.map(x => Math.round((x * .75 + .06) * 255)).join()})`; $("#himmel").style.background = `linear-gradient(${c(s.get("top"))},${c(s.get("hor"))} 78%)`; }
   // ---------------------------------------------------------------- 3D
-  groesse() { const c = $("#luna"), k = Math.min(devicePixelRatio || 1, 2); if (this.fig) { c.width = Math.round(innerWidth * k); c.height = Math.round(innerHeight * k); this.fig.area = innerHeight < 480 ? [.1, .98] : [.2, .87]; } }
+  /** Akku schonen: selbst eingeschaltet oder Akku fast leer (nur manche Browser verraten den Stand). */
+  get spart() { return !!this.d.opt.sparen || !!this.akkuKnapp; }
+  async akku() { try { const b = await navigator.getBattery?.(); if (!b) return; const f = () => { this.akkuKnapp = !b.charging && b.level <= .3; }; b.onlevelchange = b.onchargingchange = f; f(); } catch { /* unbekannt */ } }
+  /** So viele Bilder je Sekunde braucht Luna gerade. Jedes Bild kostet Strom. */
+  get takt() {
+    const s = this.s, sp = this.spart; if (s.sleeping) return sp ? 5 : 8;
+    if (s.talking || s.wave || s.hop || s.eating || s.pet || Date.now() - (this.beruehrt ?? 0) < 3000) return sp ? 20 : 30;
+    return sp ? 10 : 20;
+  }
+  groesse() { const c = $("#luna"), k = this.schaerfe = Math.min(devicePixelRatio || 1, this.spart ? 1 : 1.5); if (this.fig) { c.width = Math.round(innerWidth * k); c.height = Math.round(innerHeight * k); this.fig.area = innerHeight < 480 ? [.1, .98] : [.2, .87]; } }
   zeichnen() {
-    let last = performance.now(), acc = 0; const go = now => {
-      requestAnimationFrame(go); const dt = Math.min(.1, (now - last) / 1000); if (this.seite || this.buehne || document.hidden) { last = now; return; }
-      acc += dt; last = now; const min = this.s.sleeping ? 1 / 16 : this.d.opt.sparen ? 1 / 24 : 0; if (acc < min || !this.fig?.m) return;
-      this.bew.step(acc, this.s); acc = 0;
-    }; requestAnimationFrame(go);
+    // Zwischen zwei Bildern schläft die Schleife, statt bei jedem Bildschirmtakt (bis 120-mal je Sekunde) aufzuwachen.
+    let last = performance.now(); const warten = ms => setTimeout(() => requestAnimationFrame(go), ms), go = now => {
+      if (this.seite || this.buehne || document.hidden || !this.fig?.m) { last = now; return warten(200); }
+      const dt = Math.min(.2, Math.max(0, (now - last) / 1000)); last = now; if (this.schaerfe !== Math.min(devicePixelRatio || 1, this.spart ? 1 : 1.5)) this.groesse();
+      try { this.bew.step(dt, this.s); } catch (e) { if (!this.zeichenFehler) console.error(this.zeichenFehler = e); } warten(Math.max(0, 1000 / this.takt - 8));
+    }; this.akku(); requestAnimationFrame(go);
   }
   async anziehen(name) {
     if (!this.darf(name)) return; const alt = this.d.outfit; this.d.outfit = name; this.save();
