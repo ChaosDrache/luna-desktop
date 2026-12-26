@@ -15,7 +15,21 @@ export class Netz {
   get st() { return this.a.d.fchat; }
   async start() { this.weiter(); setInterval(() => this.puls(), 60e3); }
   pause() { this.lauf = null; for (const e of this.es ?? []) e.close(); this.es = []; }
-  async weiter() { await this.verbinden(); if (this.pc) this.anPc({ t: "hallo" }).catch(() => { }); this.freundeSehen(); }
+  async weiter() { await this.verbinden(); this.rufen(); this.freundeSehen(); }
+  /** PC-Luna suchen. Antwortet sie nicht, bleibt das Handy gekoppelt; sie meldet sich selbst, sobald sie wieder läuft. */
+  async rufen() {
+    if (!this.pc || this.sucht) return; this.sucht = true; this.ruf = Date.now(); this.melden();
+    try { await this.frage({ t: "hallo", r: this.revs }, 15); } catch { /* frage() merkt sich, dass der PC aus ist */ } this.sucht = false; this.melden();
+  }
+  get revs() { return Object.fromEntries(SPIELE.map(n => [n, this.a.d.spielRev?.[n] ?? "-"])); }
+  /** Vorsorgliche Kopie von Farm oder Café: damit geht es weiter, wenn der PC aus ist. */
+  kopie(m) {
+    const d = this.a.d, n = m.k; if (!SPIELE.includes(n) || !m.s || d.spielNeu?.[n] || this.a.buehne?.key === n) return;
+    const alt = this.a.spiel(n); if (alt && d.spielRev?.[n] === undefined) this.a.spiel(n + "_alt", alt); this.a.spiel(n, fromJS(m.s)); (d.spielRev ??= {})[n] = m.rev; this.a.save();
+  }
+  melden() { dispatchEvent(new CustomEvent("luna-pc", { detail: this.a })); this.a.anzeige(); }
+  /** "da", "sucht" oder "aus" */
+  get lage() { return this.pcDa ? "da" : this.sucht ? "sucht" : "aus"; }
   /** Zwei Leitungen: der eigene Freunde-Briefkasten und (gekoppelt) der Kanal der PC-Luna. */
   async verbinden() {
     this.pause(); const lauf = this.lauf = nid(), box = (await C.keys(this.st.pin)).topic, k = this.pc ? await C.sub(this.pc.code, "handy") : null; if (lauf !== this.lauf) return;
@@ -34,11 +48,11 @@ export class Netz {
   }
   // ---------------------------------------------------------------- PC-Luna
   async anPc(o) { if (!this.pc) throw new Error("Nicht gekoppelt."); const m = { v: 1, id: nid(), ts: jetzt(), g: this.a.d.geraet ??= nid(), ...o }; await this.senden(await C.sub(this.pc.code, "handy-pc"), await C.seal(this.pc.code, m)); return m.id; }
-  frage(o, sek = 15) { return new Promise((ok, no) => { this.anPc(o).then(id => { const z = setTimeout(() => { delete this.warte[id]; no(new Error("Deine PC-Luna antwortet nicht. Ist sie an?")); }, sek * 1000); this.warte[id] = { ok: x => { clearTimeout(z); ok(x); }, no: x => { clearTimeout(z); no(x); }, mehr: () => { clearTimeout(z); setTimeout(() => { if (this.warte[id]) { delete this.warte[id]; no(new Error("Deine PC-Luna braucht zu lange.")); } }, 170e3); } }; }, no); }); }
+  frage(o, sek = 15) { return new Promise((ok, no) => { this.anPc(o).then(id => { const z = setTimeout(() => { delete this.warte[id]; if (!document.hidden) { this.pcZeit = 0; this.melden(); } no(new Error("Deine PC-Luna antwortet nicht. Ist sie an?")); }, sek * 1000); this.warte[id] = { ok: x => { clearTimeout(z); ok(x); }, no: x => { clearTimeout(z); no(x); }, mehr: () => { clearTimeout(z); setTimeout(() => { if (this.warte[id]) { delete this.warte[id]; no(new Error("Deine PC-Luna braucht zu lange.")); } }, 170e3); } }; }, no); }); }
   async koppeln(code) {
     code = C.norm_pin(code); if (!code) throw new Error("Der Code hat 12 Zeichen, z. B. K7QX-M2RT-PA4N."); const alt = this.pc, altPin = this.st;
     if (!alt) this.a.d.allein = { coins: this.a.d.coins, fchat: this.a.d.fchat }; this.pc = this.a.d.pc = { code };
-    try { await this.verbinden(); await new Promise(r => setTimeout(r, 1200)); await this.frage({ t: "hallo", neu: 1 }, 20); this.a.save(); await this.verbinden(); }
+    try { await this.verbinden(); await new Promise(r => setTimeout(r, 1200)); await this.frage({ t: "hallo", neu: 1, r: {} }, 20); this.a.save(); await this.verbinden(); }
     catch (e) { this.pc = this.a.d.pc = alt; this.a.d.fchat = altPin; this.verbinden(); throw e; }
   }
   // ---------------------------------------------------------------- Benachrichtigungen (Web Push), wenn Luna zu ist
@@ -64,7 +78,7 @@ export class Netz {
   glockePruefen(m) { if (m.vapid) this.vapid = m.vapid; if (m.glocke && this.glocke === "ok" && !m.glocke.includes(this.a.d.geraet) && !this.glockeLief) { this.glockeLief = true; this.glockeAnmelden().catch(console.warn); } }
   /** App geht zu: ab jetzt darf der PC klingeln. */
   weg() { if (this.pc && this.a.d.glockeAn) this.anPc({ t: "weg" }).catch(() => { }); }
-  trennen() { this.glockeAbmelden(true); this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; delete d.pcEinst; d.voll = false; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
+  trennen() { this.glockeAbmelden(true); this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; delete d.pcEinst; d.voll = false; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; delete d.post; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
   /** Kleinigkeiten (Streicheln, Füttern, Münzen) sammeln und gebündelt an den PC schicken. */
   tat(art, n = 1) {
     if (!this.pc) return; const l = this.taten.find(t => t[0] === art && typeof n === "number"); if (l) l[1] += n; else this.taten.push([art, n]); this.a.d.taten = this.taten; clearTimeout(this.tz); this.tz = setTimeout(() => this.tatenSenden(), 45e3); // wenige, gebündelte Nachrichten (der Server ist kostenlos und für alle da)
@@ -76,12 +90,26 @@ export class Netz {
   }
   async vomPc(m) {
     if (m.t === "teil") { const p = this.teile[m.tid] ??= []; p[m.i] = m.x; if (p.filter(x => x != null).length < m.n) return; delete this.teile[m.tid]; m = { ...await C.unzip(p.join("")), ts: m.ts }; }
-    this.pcZeit = m.ts * 1000; const w = this.warte[m.re], a = this.a, d = a.d;
-    if (m.t === "stand") this.stand(m); if (m.t === "tschuess") { this.pcZeit = 0; a.anzeige(); return; }
+    const war = this.pcDa; this.pcZeit = m.ts * 1000; if (!war && this.pcDa) { this.melden(); if (m.t !== "tschuess") setTimeout(() => this.nachreichen(), 1500); } const w = this.warte[m.re], a = this.a, d = a.d;
+    if (m.t === "stand") this.stand(m); if (m.t === "tschuess") { this.pcZeit = 0; this.melden(); return; }
     if (m.t === "getrennt") { a.toast("Deine PC-Luna hat die Verbindung getrennt."); this.trennen(); return; }
-    if (m.t === "da") { w?.mehr(); return; }
+    if (m.t === "da") { w?.mehr(); return; } if (m.t === "kopie") return this.kopie(m);
     if (m.t === "antwort" && !w) { d.verlauf.push({ r: "luna", t: m.x, ts: Date.now() }); a.save(); if (a.seite === "chat") a.neu("chat"); else a.sagen(m.x); return; }
     if (w) { delete this.warte[m.re]; m.t === "nein" ? w.no(new Error(m.x || "Das hat nicht geklappt.")) : w.ok(m); }
+  }
+  /** Der PC ist wieder da: alles übertragen, was inzwischen am Handy passiert ist. */
+  async nachreichen() {
+    const d = this.a.d; if (!this.pcDa || this.reicht) return; this.reicht = true;
+    try {
+      for (const p of [...d.post ?? []]) { if (!p.ts || jetzt() - p.ts > 11 * 3600) await this.anPc(p.o); d.post.splice(d.post.indexOf(p), 1); } // jüngere hat der Server aufgehoben
+      for (const n of SPIELE) if (d.spielNeu?.[n] && d.spielRev?.[n] !== undefined && this.a.buehne?.key !== n) { const s = this.a.spiel(n); if (s) try { await this.spielGeben(n, s, true); } catch (e) { console.warn(e); } } // am PC weitergespielt: Frage beim Öffnen
+      this.a.save(); await this.tatenSenden();
+    } catch (e) { console.warn(e); } this.reicht = false;
+  }
+  /** Nachricht, die auch ankommen muss, wenn der PC lange aus ist: Der Server hebt sie 12 Stunden auf, das Handy länger. */
+  async post(o) {
+    const m = { id: nid(), ts: jetzt(), ...o }; let ts = 0; try { await this.anPc(m); ts = jetzt(); } catch (e) { console.warn(e); }
+    if (!ts || Date.now() - this.pcZeit > 90e3) { const l = this.a.d.post ??= []; l.push({ o: m, ts }); if (l.length > 100) l.shift(); this.a.save(); } return !!ts;
   }
   stand(m) {
     this.glockePruefen(m);
@@ -93,20 +121,22 @@ export class Netz {
   // ---------------------------------------------------------------- Einstellungen der PC-Luna
   async einst(o = {}, sek = 20) { const m = await this.frage({ t: "einst", ...o }, sek); this.a.d.pcEinst = { ...m, id: undefined, re: undefined }; this.a.d.name = m.name; this.a.save(); return m; }
   async sichern() { return this.einst({ t: "sichern" }, 60); }
-  async chat(text) { const m = await this.frage({ t: "chat", x: text.slice(0, 1200) }, 14); return m.x; }
+  async chat(text) { const m = await this.frage({ t: "chat", x: text.slice(0, 1200) }, this.lage === "aus" ? 4 : 14); return m.x; }
   /** Die PC-Luna malt und legt das Bild verschlüsselt ab. -> [Blob, Hinweis] */
   async malen(x, stil, form) {
     const m = await this.frage({ t: "malen", x, stil, form }, 20); if (!String(m.u).startsWith(C.PC_SERVER + "/file/")) throw new Error("Das Bild ist nicht angekommen."); const r = await fetch(m.u); if (!r.ok) throw new Error("Das Bild ist nicht angekommen.");
     const o = await C.unseal(this.pc.code, await r.text()); if (!o) throw new Error("Das Bild ist nicht angekommen."); return [new Blob([Uint8Array.from(atob(o.b), c => c.charCodeAt(0))], { type: "image/jpeg" }), m.x];
   }
   // ---------------------------------------------------------------- Spielstände (Farm, Café) teilen
-  async spielHolen(name) {
-    if (!this.pc || !SPIELE.includes(name)) return this.a.spiel(name); const m = await this.frage({ t: "holen", k: name }, 14), rev = this.a.d.spielRev ??= {}, gleich = rev[name] === m.rev; rev[name] = m.rev;
-    if (gleich && this.a.d.spielNeu?.[name]) return this.a.spiel(name); // Handy wurde mitten im Spiel geschlossen: hier ist der neuere Stand
+  /** frage(): zwei verschiedene Stände, der Spieler wählt "pc" oder "handy". */
+  async spielHolen(name, frage) {
+    if (!this.pc || !SPIELE.includes(name)) return this.a.spiel(name); const m = await this.frage({ t: "holen", k: name }, this.lage === "aus" ? 3 : 14), rev = this.a.d.spielRev ??= {}, gleich = rev[name] === m.rev, hier = this.a.d.spielNeu?.[name] ? this.a.spiel(name) : null; rev[name] = m.rev;
+    if (hier && (gleich || !m.s)) return hier; // am Handy weitergespielt, während der PC aus war: hier ist der neuere Stand
+    if (hier) { if (await frage?.(hier, fromJS(m.s)) === "handy") return hier; this.a.spiel(name + "_alt", hier); } delete this.a.d.spielNeu?.[name];
     const s = m.s ? fromJS(m.s) : null; this.a.spiel(name, s); return s;
   }
   async spielGeben(name, stand, ende) {
-    this.a.spiel(name, stand); const rev = this.a.d.spielRev?.[name]; if (!this.pc || !SPIELE.includes(name) || rev === undefined) return; (this.a.d.spielNeu ??= {})[name] = 1; const x = await C.zip(toJS(stand)), n = Math.ceil(x.length / TEIL), id = nid(); let m;
+    this.a.spiel(name, stand); if (!this.pc || !SPIELE.includes(name)) return; (this.a.d.spielNeu ??= {})[name] = 1; const rev = this.a.d.spielRev?.[name]; if (rev === undefined) return this.a.save(); const x = await C.zip(toJS(stand)), n = Math.ceil(x.length / TEIL), id = nid(); let m;
     for (let i = 0; i < n; i++) { const o = { t: "geben", k: name, tid: id, i, n, rev, ende: ende ? 1 : 0, x: x.slice(i * TEIL, (i + 1) * TEIL) }; if (i < n - 1) await this.anPc(o); else m = await this.frage(o, 20); }
     this.a.d.spielRev[name] = m.rev; delete this.a.d.spielNeu[name]; this.a.save();
   }
@@ -120,13 +150,15 @@ export class Netz {
   merken(pin, me, text, ts) { const l = this.st.msgs[pin] ??= []; l.push({ me, text, ts: ts ?? jetzt() }); if (l.length > 200) l.splice(0, l.length - 200); }
   /** Der PC verschickt die Nachricht. Ist er aus, holt er sie ab, sobald er wieder läuft (bis zu 12 Stunden). */
   async freundSenden(pin, text) {
-    if (!this.pc) throw new Error("Zum Schreiben brauche ich deine PC-Luna."); await this.anPc({ t: "fsenden", an: pin, x: text.slice(0, C.MAX_TEXT) }); this.merken(pin, true, text); this.a.save();
-    if (!this.pcDa) this.a.toast("Dein PC ist aus. Die Nachricht geht raus, sobald Luna dort wieder läuft.");
+    if (!this.pc) throw new Error("Zum Schreiben brauche ich deine PC-Luna."); const ok = await this.post({ t: "fsenden", an: pin, x: text.slice(0, C.MAX_TEXT) }); this.merken(pin, true, text); this.a.save();
+    if (!ok) this.a.toast("Kein Internet. Die Nachricht geht raus, sobald Handy und PC wieder online sind."); else if (!this.pcDa) this.a.toast("Dein PC ist aus. Die Nachricht geht raus, sobald Luna dort wieder läuft.");
   }
-  freundNeu(pin, name) { this.st.friends[pin] = name; delete this.st.requests[pin]; if (this.pc) this.anPc({ t: "freund", pin, name }).catch(() => { }); this.a.save(); this.freundeSehen(true); }
-  freundWeg(pin, block) { delete this.st.friends[pin]; delete this.st.requests[pin]; delete this.st.unread[pin]; if (block) (this.st.blocked ??= []).push(pin); if (this.pc) this.anPc({ t: "freundweg", pin, block: block ? 1 : 0 }).catch(() => { }); this.a.save(); this.a.anzeige(); }
+  freundNeu(pin, name) { this.st.friends[pin] = name; delete this.st.requests[pin]; if (this.pc) this.post({ t: "freund", pin, name }); this.a.save(); this.freundeSehen(true); }
+  freundWeg(pin, block) { delete this.st.friends[pin]; delete this.st.requests[pin]; delete this.st.unread[pin]; if (block) (this.st.blocked ??= []).push(pin); if (this.pc) this.post({ t: "freundweg", pin, block: block ? 1 : 0 }); this.a.save(); this.a.anzeige(); }
   async freundeSehen(sofort) { if (!sofort && Date.now() - (this.gesehenZeit ?? 0) < 60e3) return; this.gesehenZeit = Date.now(); for (const p of Object.keys(this.st.friends)) try { const x = await C.getPresence(p); if (x) this.st.presence[p] = { state: x.state, ts: x.ts }; } catch { break; } this.a.neu("freunde"); }
-  puls() { if (document.hidden) return; if (["freunde", "freund"].includes(this.a.seite)) this.freundeSehen(); if (this.a.d.paket || this.taten.length) this.tatenSenden(); if (this.pc && !this.pcDa && Date.now() - (this.ruf ?? 0) > 5 * 60e3) { this.ruf = Date.now(); this.anPc({ t: "hallo" }).catch(() => { }); } }
+  puls() { if (document.hidden) return; if (["freunde", "freund"].includes(this.a.seite)) this.freundeSehen(); if (this.pcDa && (this.a.d.paket || this.taten.length)) this.tatenSenden(); if (this.pc && !this.pcDa && Date.now() - (this.ruf ?? 0) > 3 * 60e3) this.rufen(); }
   /** Feste Sätze, wenn der PC aus ist (immer jugendfrei). */
-  einfach(text) { const t = text.toLowerCase(), T = this.a.t; if (/(lieb dich|liebe dich|hab dich lieb|vermiss)/.test(t)) return wahl(T.love); for (const [p, l] of T.rules) if (new RegExp(p, "iu").test(t)) return wahl(l); return wahl(["Mhm, erzähl mir mehr! *spitzt die Ohren* 🌙", "Oh, wirklich? *legt den Kopf schief*", "Das merk ich mir! *nickt eifrig* 💜", "Hihi, mit dir zu reden ist schön. *wedelt mit dem Schweif*", "Hmm… *denkt nach* Da bin ich ganz bei dir!"]); }
+  einfach(text) {
+    const t = text.replace(/\*[^*]*\*/g, " ").toLowerCase(), T = this.a.t, tun = (text.match(/\*[^*]+\*/g) ?? []).join(" ").toLowerCase(); if (/(lieb dich|liebe dich|hab dich|vermiss)/.test(t)) return wahl(T.love);
+    if (/(schweif|schwanz)/.test(tun)) return wahl(["Hey! *zieht den Schweif weg und kichert* Der ist kitzlig! 💜", "*quiekt* Nicht am Schweif ziehen, du Frechdachs! *wedelt trotzdem*"]); if (/(streichel|umarm|knuddel|kuschel|kraul)/.test(tun)) return wahl(["*schnurrt leise und kuschelt sich an* 💜", "*schließt die Augen* Mmh, das ist schön."]); for (const [p, l] of T.rules) if (new RegExp(p, "iu").test(t)) return wahl(l); return wahl(["Mhm, erzähl mir mehr! *spitzt die Ohren* 🌙", "Oh, wirklich? *legt den Kopf schief*", "Das merk ich mir! *nickt eifrig* 💜", "Hihi, mit dir zu reden ist schön. *wedelt mit dem Schweif*", "Hmm… *denkt nach* Da bin ich ganz bei dir!"]); }
 }

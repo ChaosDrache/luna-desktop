@@ -9,7 +9,7 @@ const kachel = (e, t, f, zahl) => h("button.kachel", { onclick: f }, h("span", n
 const zeile = (emo, titel, text, rechts, at) => h((at?.onclick ? "button" : "div") + ".zeile", at, h("span.emo", null, emo), h("div", null, h("b", null, titel), text && h("small", null, text)), rechts);
 const reiter = (l, an, f) => h("div.reiter", null, l.map(([k, n]) => h("button" + (k === an ? ".an" : ""), { onclick: () => f(k) }, n)));
 // ---- Einstellungen wie am PC: über dich, Speicher, Sicherung, Spielstände löschen
-const ICH = [["m", "👦 Männlich"], ["w", "👧 Weiblich"], ["d", "🌈 Divers / keine Angabe"]], KARTEN = { ich: ichKarte, speicher: speicherKarte, google: googleKarte, loesch: loeschKarte };
+const ICH = [["m", "👦 Männlich"], ["w", "👧 Weiblich"], ["d", "🌈 Divers / keine Angabe"]], KARTEN = { pc: pcKarte, ich: ichKarte, speicher: speicherKarte, google: googleKarte, loesch: loeschKarte };
 let alterOffen = false, einstStand = "", einstZeit = 0;                    // einstStand: "" = noch nicht gefragt, "lädt", "da", "weg"
 function karteNeu(a, ...k) { if (a.seite !== "einstellungen") return; for (const n of k.length ? k : Object.keys(KARTEN)) { const alt = document.getElementById("k-" + n); if (alt && !(alt.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) alt.replaceWith(KARTEN[n](a)); } }
 async function einstHolen(a) {
@@ -18,7 +18,19 @@ async function einstHolen(a) {
 }
 /** Etwas an der PC-Luna ändern; bei Fehlern bleibt alles, wie es war. */
 async function einstTun(a, f, gut) { try { const m = await f(); einstStand = "da"; einstZeit = Date.now(); a.toast(m?.x || gut, true); return true; } catch (x) { a.toast(x.message); return false; } finally { document.activeElement?.blur?.(); karteNeu(a); } }
-const pcHinweis = () => h("p", null, einstStand === "weg" ? "Deine PC-Luna antwortet gerade nicht. Sind PC und Luna an?" : "Frage deine PC-Luna …");
+/** Verbindung hat sich geändert (PC an oder aus): Anzeige ohne Neuladen anpassen. */
+addEventListener("luna-pc", e => { const a = e.detail, c = document.getElementById("chat-pc"); if (c) c.textContent = chatPc(a); karteNeu(a, "pc"); if (a.seite === "einstellungen" && a.netz.pcDa && einstStand === "weg") einstHolen(a); });
+const chatPc = a => !a.netz.gekoppelt ? "" : { da: "💻 PC-Luna denkt mit", sucht: "💻 Suche PC …", aus: "💜 Verbunden · PC aus" }[a.netz.lage];
+function pcKarte(a) {
+  const n = a.netz, l = n.lage; if (!n.gekoppelt) {
+    const code = h("input.feld", { placeholder: "Handy-Code vom PC", autocapitalize: "characters", autocomplete: "off", spellcheck: false });
+    return h("div.karte", { id: "k-pc" }, h("h2", null, "💻 PC-Luna"), h("p", null, "Mit deiner PC-Luna antwortet Luna klug, und Münzen, Freunde, Farm und Café sind dieselben. Öffne am PC „📱 Handy-Luna“ und tippe den Code hier ein."), code, h("button.knopf.rosa.breit", { style: "margin-top:8px", onclick: async e => { const b = e.target; b.disabled = true; b.textContent = "Verbinde …"; try { await n.koppeln(code.value); a.toast("Verbunden mit deiner PC-Luna!", true); if (["aus", "app"].includes(n.glocke)) setTimeout(() => a.toast("🔔 Tipp: Schalte hier gleich die Benachrichtigungen ein."), 1800); a.stimmung("happy", 6); } catch (x) { a.toast(x.message); } a.neu(); } }, "Verbinden"));
+  }
+  return h("div.karte", { id: "k-pc" }, h("h2", null, "💻 PC-Luna"), h("p", null, h("i.punkt" + (l === "da" ? ".on" : ".halb")), l === "da" ? "Verbunden. Deine PC-Luna denkt mit." : l === "sucht" ? "Verbunden. Suche deine PC-Luna …" : "Verbunden. Dein PC ist gerade aus oder Luna läuft dort nicht."),
+    l === "aus" && h("p", null, "Dein Handy bleibt verbunden, du musst nichts neu eingeben. Du kannst schreiben, spielen, füttern und streicheln. Sobald Luna am PC läuft, wird alles übertragen und sie beantwortet deine letzte Nachricht."),
+    h("div.knoepfe", null, l === "aus" && h("button.knopf.rosa", { onclick: () => n.rufen() }, "Jetzt suchen"), h("button.knopf.leise", { onclick: () => { if (confirm("Verbindung zur PC-Luna trennen?\n\nDanach brauchst du den Handy-Code vom PC wieder.")) { n.trennen(); a.neu(); } } }, "Verbindung trennen")));
+}
+const pcHinweis = () => h("p", null, einstStand === "weg" ? "Das geht wieder, sobald Luna am PC läuft." : "Frage deine PC-Luna …");
 function ichKarte(a) {
   const n = a.netz, p = n.gekoppelt, e = p ? a.d.pcEinst : null, ich = e?.ich ?? a.d.ich ?? "d";
   const name = h("input.feld", { value: a.d.name, maxLength: 40, autocomplete: "off", onchange: async x => { const v = x.target.value.trim(); if (!p) { a.d.name = v; a.save(); return a.toast("Gemerkt!", true); } await einstTun(a, () => n.einst({ name: v }), v ? `Okay, ${v}! Gemerkt. 💜` : "Gespeichert!"); } });
@@ -90,7 +102,7 @@ const wetterSatz = (c, mx) => c >= 95 ? "Gewitter! *versteckt sich unter den Fl�
 let ohr = null, erfolgBereich = null;
 async function chatSenden(a, text, gesprochen) {
   const v = a.d.verlauf, neu = (r, t) => { v.push({ r, t, ts: Date.now() }); if (v.length > 200) v.splice(0, v.length - 200); a.neu("chat"); }; neu("ich", (gesprochen ? "🎙 " : "") + text); a.feel.on_chat(); a.zaehle("chat"); a.denkt = true; a.neu("chat"); let ant;
-  if (a.netz.gekoppelt) { try { ant = await a.netz.chat(text); } catch (e) { if (!a.d.pcAus || Date.now() - a.d.pcAus > 36e5) { a.d.pcAus = Date.now(); neu("sys", "Deine PC-Luna ist gerade nicht erreichbar. Hier antwortet die kleine Handy-Luna mit einfachen Sätzen."); } } }
+  if (a.netz.gekoppelt) { try { ant = await a.netz.chat(text); } catch (e) { if (!a.d.pcAus || Date.now() - a.d.pcAus > 36e5) { a.d.pcAus = Date.now(); neu("sys", navigator.onLine ? "Dein PC ist gerade aus, ihr bleibt aber verbunden. Luna antwortet erst mal kurz. Auf deine letzte Nachricht antwortet sie richtig, sobald sie am PC läuft." : "Dein Handy hat gerade kein Internet. Luna antwortet erst mal kurz."); } } }
   if (!ant) { await new Promise(r => setTimeout(r, 700)); ant = a.netz.einfach(text); } else a.d.pcAus = 0; a.denkt = false; neu("luna", ant); a.save(); if (a.seite === "chat") { if (a.d.opt.stimme) sprich(a, ant); } else a.sagen(ant);
 }
 function eingabe(at, senden, extra) {
@@ -100,7 +112,7 @@ function eingabe(at, senden, extra) {
 
 export const seiten = {
   chat: { titel: "Chat mit Luna", bau(a, i) {
-    i.className = "chat"; $("#kopf-extra").append(h("small", { style: "color:var(--leise)" }, a.netz.gekoppelt ? (a.netz.pcDa ? "💻 PC-Luna denkt mit" : "💻 PC aus") : ""));
+    i.className = "chat"; $("#kopf-extra").append(h("small", { id: "chat-pc", style: "color:var(--leise)" }, chatPc(a)));
     const v = h("div.verlauf"), l = a.d.verlauf; if (!l.length) v.append(h("div.msg.sys", null, a.netz.gekoppelt ? "Schreib Luna etwas! Deine PC-Luna denkt mit." : "Schreib Luna etwas! Für kluge Antworten kannst du sie in den Einstellungen mit deiner PC-Luna verbinden."));
     for (const m of l) v.append(h("div.msg" + (m.r === "ich" ? ".ich" : m.r === "sys" ? ".sys" : ""), null, geste(m.t), m.r !== "sys" && h("small", null, uhr(m.ts)))); if (a.denkt) v.append(h("div.msg", null, h("i", null, "Luna überlegt …")));
     const alt = document.activeElement?.closest?.(".eingabe"), [e, f] = eingabe({ max: 1000, text: "Schreib Luna …", wert: a.entwurf, merk: t => a.entwurf = t }, t => { stille(); a.entwurf = ""; chatSenden(a, t); }, feld => kannHoeren() && h("button.rund" + (ohr ? ".an" : ""), { "aria-label": "Sprechen", onclick: ev => { if (ohr) { ohr.stop(); return; } stille(); const b = ev.currentTarget; b.classList.add("an"); ohr = hoer((t, warum) => { ohr = null; b.classList.remove("an"); feld.value = a.entwurf ?? ""; if (warum) a.toast(warum); else if (t) chatSenden(a, t, true); }, t => feld.value = t); } }, "🎙"));
@@ -172,9 +184,8 @@ export const seiten = {
     i.append(h("p", { style: "color:var(--leise);font-size:14px" }, "Danach kannst du sie in den Einstellungen mit deiner PC-Luna verbinden."), h("button.knopf.leise.breit", { onclick: () => a.zu() }, "Erst mal im Browser ansehen"));
   } },
   einstellungen: { titel: "Einstellungen", ob: "mehr", bau(a, i) {
-    const o = a.d.opt, set = k => v => { o[k] = v; a.save(); if (!v && k === "stimme") stille(); }, code = h("input.feld", { placeholder: "Handy-Code vom PC", autocapitalize: "characters", autocomplete: "off", spellcheck: false });
-    i.append(h("div.karte", null, h("h2", null, "💻 PC-Luna"), a.netz.gekoppelt ? [h("p", null, h("i.punkt" + (a.netz.pcDa ? ".on" : "")), a.netz.pcDa ? "Verbunden. Deine PC-Luna denkt mit." : "Gekoppelt, aber die PC-Luna antwortet gerade nicht. Ist dein PC an?"), h("button.knopf.leise", { onclick: () => { if (confirm("Verbindung zur PC-Luna trennen?")) { a.netz.trennen(); a.neu(); } } }, "Verbindung trennen")]
-      : [h("p", null, "Mit deiner PC-Luna antwortet Luna klug, und Münzen, Freunde, Farm und Café sind dieselben. Öffne am PC „📱 Handy-Luna“ und tippe den Code hier ein."), code, h("button.knopf.rosa.breit", { style: "margin-top:8px", onclick: async e => { const b = e.target; b.disabled = true; b.textContent = "Verbinde …"; try { await a.netz.koppeln(code.value); a.toast("Verbunden mit deiner PC-Luna!", true); if (["aus", "app"].includes(a.netz.glocke)) setTimeout(() => a.toast("🔔 Tipp: Schalte hier gleich die Benachrichtigungen ein."), 1800); a.stimmung("happy", 6); } catch (x) { a.toast(x.message); } a.neu(); } }, "Verbinden")]));
+    const o = a.d.opt, set = k => v => { o[k] = v; a.save(); if (!v && k === "stimme") stille(); };
+    i.append(pcKarte(a));
     i.append(ichKarte(a), glockeKarte(a));
     const w = h("select.feld", { onchange: e => { o.stimmeId = e.target.value; a.save(); sprich(a, "Hallo! So klinge ich jetzt."); } }, h("option", { value: "" }, "Automatisch"), deutsch().map(s => h("option", { value: s.voiceURI, selected: s.voiceURI === o.stimmeId }, s.name)));
     i.append(h("div.karte", null, h("h2", null, "🔊 Stimme und Ton"), kannSprechen() ? [schalter("Stimme", "Luna spricht mit der deutschen Stimme deines Handys", o.stimme, set("stimme")), schalter("Musik leiser beim Sprechen", "Bei Musik aus anderen Apps entscheidet dein Handy mit", o.leiser, set("leiser")), h("p", { style: "margin-top:10px" }, "Welche Stimme?"), w] : h("p", null, "Dein Browser kann leider nicht sprechen."), schalter("Musik und Töne in den Spielen", null, o.musik, set("musik"))));
