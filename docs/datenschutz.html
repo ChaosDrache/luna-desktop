@@ -51,8 +51,9 @@
         speichern, den nur Luna selbst sieht. Auf deine anderen Dateien in Google Drive hat Luna <b>keinen Zugriff</b>.</li>
     <li><b>Deine E-Mail-Adresse</b> (<code>openid</code>, <code>email</code>): nur um in Luna anzuzeigen, mit welchem Konto du angemeldet bist.</li>
   </ul>
-  <p>Gespeichert werden dort: dein Luna-Spielstand (neuester Stand) und Tageskopien der letzten 7 Tage. Diese Daten werden
-     ausschließlich zum Sichern und Wiederherstellen deines Spielstands verwendet. Sie werden nicht an den Entwickler oder an
+  <p>Gespeichert werden dort: dein Luna-Spielstand (neuester Stand) und Tageskopien der letzten 7 Tage sowie – nur wenn du in der
+     Handy-Luna den „Abgleich über Google Drive“ einschaltest – zwei Abgleich-Dateien. Diese Daten werden ausschließlich zum
+     Sichern, Wiederherstellen und Abgleichen deines Spielstands zwischen deinem PC und deinem Handy verwendet. Sie werden nicht an den Entwickler oder an
      Dritte übermittelt, nicht verkauft, nicht für Werbung genutzt und nicht zum Trainieren von KI-Modellen verwendet.
      Der Anmelde-Schlüssel wird mit der Windows-Verschlüsselung (DPAPI) auf deinem PC gespeichert.</p>
   <p>Die Nutzung und Weitergabe von Informationen, die Luna über Google-APIs erhält, entspricht der
@@ -85,6 +86,15 @@
   <p>In den Einstellungen zeigt die verbundene Handy-Luna auch Angaben aus deiner PC-Luna: Name, Anrede, dein Alter in Jahren, die
 E-Mail-Adresse deines verbundenen Google-Kontos und den Speicherverbrauch. Sie kommen verschlüsselt vom PC und werden im
 Browser-Speicher gemerkt, bis du die Verbindung trennst (dein Name bleibt, bis du ihn löschst).</p>
+<p><b>Abgleich über Google Drive (freiwillig):</b> Damit PC und Handy nicht gleichzeitig an sein müssen, legen beide ihre Daten in
+Lunas verstecktem Ordner in deinem Google Drive ab: Farm und Café, Münzen, Lunas Zustand, deinen Namen, den Wetter-Ort, deine
+Freundesliste und noch nicht verschickte Nachrichten an Freunde. Zum Einschalten gibt deine PC-Luna ihren Google-Zugang
+verschlüsselt an dein gekoppeltes Handy weiter. Er gilt nur für Lunas Ordner und deine E-Mail-Adresse und wird im Browser-Speicher
+des Handys gespeichert, bis du den Abgleich ausschaltest oder die Verbindung trennst. Hast du das Handy verloren, entferne den Zugriff unter
+<a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+<p><b>KI auf dem Handy (freiwillig):</b> Lädst du sie in den Einstellungen, kommen die Modell-Dateien von
+<a href="https://huggingface.co">Hugging Face</a>, das dabei deine IP-Adresse sieht. Danach rechnet die KI auf deinem Handy.
+Was du ihr schreibst, wird dafür nicht ins Internet geschickt. Löschen kannst du sie ebenfalls in den Einstellungen.</p>
 <p><b>Benachrichtigungen (freiwillig):</b> Schaltest du sie in der Handy-Luna ein, bekommt deine PC-Luna eine geheime
 Zustell-Adresse vom Push-Dienst deines Browsers (Google, Apple, Mozilla oder Microsoft). Darüber schickt sie dir Hinweise, zum
 Beispiel den Namen und den Text einer Freunde-Nachricht. Der Inhalt ist für dein Handy verschlüsselt, der Push-Dienst kann ihn nicht

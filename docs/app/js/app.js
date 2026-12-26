@@ -6,6 +6,7 @@ import * as C from "../logik/luna_chat.js";
 import { Figur, Bewegung } from "./figur.js";
 import { seiten } from "./seiten.js";
 import { Netz } from "./netz.js";
+import { KI } from "./ki.js";
 import { sprich, stille } from "./stimme.js";
 
 export const $ = s => document.querySelector(s);
@@ -40,7 +41,7 @@ class App {
     const txt = t => { $("#lade-text").textContent = t; }, bar = k => { $("#lade-balken").style.width = k * 100 + "%"; };
     $("#lade-bild").src = `bilder/outfits/${slug(this.d.outfit)}.webp`;
     if (!window.isSecureContext) { txt("Luna braucht eine sichere Adresse (https)."); return; }
-    this.t = await (await fetch("daten.json")).json(); bar(.1); this.netz = new Netz(this);
+    this.t = await (await fetch("daten.json")).json(); bar(.1); this.netz = new Netz(this); this.ki = new KI(this);
     if (!this.darf(this.d.outfit)) this.d.outfit = "Bluse und Rock";
     try {
       this.fig = new Figur($("#luna")); this.fig.area = [.2, .87]; await this.fig.init("modelle/"); bar(.2);
@@ -48,7 +49,7 @@ class App {
     } catch (e) { console.error(e); this.fig = null; this.toast("3D-Luna konnte nicht geladen werden: " + e.message); $("#luna").replaceWith(h("img", { id: "luna", src: `bilder/outfits/${slug(this.d.outfit)}.webp`, style: "object-fit:contain;padding:22vh 0 14vh" })); }
     bar(1); this.nachholen(); this.menue(); this.zeichnen(); this.zeit(); this.anzeige(); this.himmel(); setInterval(() => this.sekunde(), 1000); this.letzte = Date.now();
     addEventListener("resize", () => this.groesse()); this.groesse();
-    document.addEventListener("visibilitychange", () => { if (document.hidden) { this.save(); stille(); if (this.netz.taten.length) this.netz.tatenSenden(); this.netz.weg(); this.netz.pause(); } else { this.letzte = Date.now(); this.netz.weiter(); this.himmel(); } });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { this.save(); stille(); if (this.netz.taten.length) this.netz.tatenSenden(); this.netz.drive.abgleich(true); this.netz.weg(); this.netz.pause(); } else { this.letzte = Date.now(); this.netz.weiter(); this.himmel(); } });
     addEventListener("pagehide", () => this.save());
     setTimeout(() => { $("#laden-schirm").classList.add("weg"); setTimeout(() => $("#laden-schirm").hidden = true, 600); this.begruessen(); if (/[?&]installieren/.test(location.search) && !this.alsApp()) { history.replaceState(null, "", location.pathname); this.geh("installieren"); } const auf = new URLSearchParams(location.search).get("auf"); if (auf !== null) { history.replaceState(null, "", location.pathname); this.auf(auf); } }, 150);
     navigator.serviceWorker?.addEventListener("message", e => { if (typeof e.data?.auf === "string") this.auf(e.data.auf); });
