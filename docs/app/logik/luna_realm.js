@@ -2500,6 +2500,36 @@ class Game {
     self.kill(e,null);
     return null;
   }
+  expendable(units) {
+    const self = this;
+    let out,kob,u;
+    out = [];
+    kob = len((() => { const $r = []; for (const $v266 of it(self.units(0))) { const u = $v266; if (!(u.typ === "kobold")) continue; $r.push(u); } return $r; })());
+    for (const $v267 of it(units)) {
+      u = $v267;
+      if (((u.cat !== "u") || (u.owner !== 0) || (u.typ === "luna") || (!has(self.ents, u.id)))) {
+        continue;
+      }
+      if ((u.typ === "kobold")) {
+        if ((kob <= 1)) {
+          continue;
+        }
+        kob = (kob - 1);
+      }
+      out.append(u);
+    }
+    return out;
+  }
+  cmd_dismiss(units) {
+    const self = this;
+    let gone,u;
+    gone = self.expendable(units);
+    for (const $v268 of it(gone)) {
+      u = $v268;
+      self.kill(u,null);
+    }
+    return len(gone);
+  }
   tick(dt) {
     const self = this;
     let p,e,pid,a;
@@ -2508,8 +2538,8 @@ class Game {
     }
     self.fbudget = PATH_BUDGET;
     self.time = iadd(self.time, dt);
-    for (const $v266 of it(self.players)) {
-      p = $v266;
+    for (const $v269 of it(self.players)) {
+      p = $v269;
       if ((p.wall_upg != null)) {
         p.wall_upg = (p.wall_upg + (dt / upg_time(p.wall_tier)));
         if ((p.wall_upg >= 1)) {
@@ -2518,8 +2548,8 @@ class Game {
       }
     }
     self.rebuild_grid();
-    for (const $v267 of it(list(self.ents.values()))) {
-      e = $v267;
+    for (const $v270 of it(list(self.ents.values()))) {
+      e = $v270;
       if ((!has(self.ents, e.id))) {
         continue;
       }
@@ -2546,8 +2576,8 @@ class Game {
       if (T(self.ai)) {
         self.ai.think();
       }
-      for (const $v268 of it(list(self.ally_ai.items()))) {
-        [pid,a] = $v268;
+      for (const $v271 of it(list(self.ally_ai.items()))) {
+        [pid,a] = $v271;
         if ((mod((int(self.time) + pid), 2) === 0)) {
           a.think();
         }
@@ -2564,17 +2594,17 @@ class Game {
     }
     p = gi(self.players, 0);
     h = self.main_nest(0);
-    if ((T(h) && (self.time > self.free_kob_t) && (gi(p.res, "nahrung") < 50) && !(() => {  for (const $v269 of it(self.units(0))) { const u = $v269; if ((u.typ === "kobold")) return true; } return false; })())) {
+    if ((T(h) && (self.time > self.free_kob_t) && (gi(p.res, "nahrung") < 50) && !(() => {  for (const $v272 of it(self.units(0))) { const u = $v272; if ((u.typ === "kobold")) return true; } return false; })())) {
       self.free_kob_t = (self.time + 60);
       if (T(self.spawn_near(h,"kobold"))) {
         self.msg(0,"🦎 Ein Kobold ist zu deinem Nest gewandert und hilft dir!");
       }
     }
-    due = (() => { const $r = []; for (const $v270 of it(self.lair_due)) { const t = $v270; if (!(t <= self.time)) continue; $r.push(t); } return $r; })();
+    due = (() => { const $r = []; for (const $v273 of it(self.lair_due)) { const t = $v273; if (!(t <= self.time)) continue; $r.push(t); } return $r; })();
     if (T(due)) {
-      self.lair_due = (() => { const $r = []; for (const $v271 of it(self.lair_due)) { const t = $v271; if (!(t > self.time)) continue; $r.push(t); } return $r; })();
-      for (const $v272 of it(due)) {
-        _ = $v272;
+      self.lair_due = (() => { const $r = []; for (const $v274 of it(self.lair_due)) { const t = $v274; if (!(t > self.time)) continue; $r.push(t); } return $r; })();
+      for (const $v275 of it(due)) {
+        _ = $v275;
         self.new_lair(true);
       }
     }
@@ -2584,8 +2614,8 @@ class Game {
     if (T(self.members)) {
       self.member_tick();
     }
-    for (const $v273 of it(list(self.allies))) {
-      pid = $v273;
+    for (const $v276 of it(list(self.allies))) {
+      pid = $v276;
       if ((has(self.members, pid))) {
         continue;
       }
@@ -2613,18 +2643,18 @@ class Game {
   glut_return() {
     const self = this;
     let e,bx,by,spot,r,dx,dy,h,_,neu,p;
-    for (const $v274 of it((() => { const $r = []; for (const $v275 of it(self.ents.values())) { const e = $v275; if (!(e.owner === 1)) continue; $r.push(e); } return $r; })())) {
-      e = $v274;
+    for (const $v277 of it((() => { const $r = []; for (const $v278 of it(self.ents.values())) { const e = $v278; if (!(e.owner === 1)) continue; $r.push(e); } return $r; })())) {
+      e = $v277;
       self.kill(e,null);
     }
     [bx,by] = gi(self.base, 1);
     spot = null;
-    for (let $i276 = 0, $e276 = 14; $i276 < $e276; $i276++) {
-      r = $i276;
-      for (let $i277 = (-r), $e277 = (r + 1); $i277 < $e277; $i277++) {
-        dx = $i277;
-        for (const $v278 of it(((Math.abs(dx) !== r) ? [(-r), r] : range((-r),(r + 1))))) {
-          dy = $v278;
+    for (let $i279 = 0, $e279 = 14; $i279 < $e279; $i279++) {
+      r = $i279;
+      for (let $i280 = (-r), $e280 = (r + 1); $i280 < $e280; $i280++) {
+        dx = $i280;
+        for (const $v281 of it(((Math.abs(dx) !== r) ? [(-r), r] : range((-r),(r + 1))))) {
+          dy = $v281;
           if (T(self.can_place("hort",add(bx, dx),add(by, dy),1))) {
             spot = [add(bx, dx), add(by, dy)];
             break;
@@ -2645,8 +2675,8 @@ class Game {
     self.glut_due = null;
     h = self.add_bld("hort",1,gi(spot, 0),gi(spot, 1),true);
     si(self.main, 1, h.id);
-    for (let $i279 = 0, $e279 = 3; $i279 < $e279; $i279++) {
-      _ = $i279;
+    for (let $i282 = 0, $e282 = 3; $i282 < $e282; $i282++) {
+      _ = $i282;
       self.spawn_near(h,"kobold");
     }
     self.spawn_near(h,"welpe");
@@ -2670,7 +2700,7 @@ class Game {
     if ((T(b.atk) && (b.owner !== 2))) {
       b.cool = (b.cool - dt);
       if ((b.cool <= 0)) {
-        tg = (() => { const $r = []; for (const $v280 of it(self.enemies_near(b,b.rng,true))) { const o = $v280; $r.push(o); } return $r; })();
+        tg = (() => { const $r = []; for (const $v283 of it(self.enemies_near(b,b.rng,true))) { const o = $v283; $r.push(o); } return $r; })();
         if (T(tg)) {
           b.cool = gi(d, "cd");
           [cx,cy] = b.center();
@@ -2681,7 +2711,7 @@ class Game {
     if (T(d.get("lair"))) {
       if ((self.time >= b.spawn_t)) {
         b.spawn_t = (self.time + 40);
-        b.kids = (() => { const $r = []; for (const $v281 of it(b.kids)) { const k = $v281; if (!(has(self.ents, k))) continue; $r.push(k); } return $r; })();
+        b.kids = (() => { const $r = []; for (const $v284 of it(b.kids)) { const k = $v284; if (!(has(self.ents, k))) continue; $r.push(k); } return $r; })();
         pack = lair_pack(b.lvl);
         if ((len(b.kids) < len(pack))) {
           self.lair_spawn(b,gi(pack, len(b.kids)));
@@ -2759,7 +2789,7 @@ class Game {
   }
   update_unit(u,dt) {
     const self = this;
-    let nt,o,dh,military,amove,en,kind,tx,ty,r,$282,$283,$284;
+    let nt,o,dh,military,amove,en,kind,tx,ty,r,$285,$286,$287;
     if ((u.typ === "luna")) {
       nt = self.nest_tier(u.owner);
       if ((!eq(u.lvl, nt))) {
@@ -2777,9 +2807,9 @@ class Game {
     if ((bound(u, "home") != null)) {
       dh = math.hypot((u.x - gi(bound(u, "home"), 0)),(u.y - gi(bound(u, "home"), 1)));
       if ((T(o) && (gi(o, 0) === "attack") && (dh > u.leash))) {
-        $282 = ["move", [int(gi(bound(u, "home"), 0)), int(gi(bound(u, "home"), 1))], 24];
-        u.order = $282;
-        o = $282;
+        $285 = ["move", [int(gi(bound(u, "home"), 0)), int(gi(bound(u, "home"), 1))], 24];
+        u.order = $285;
+        o = $285;
         u.resume = null;
       } else if (((o == null) && (u.hp < u.maxhp) && T(u.d.get("monster")))) {
         u.hp = Math.min(u.maxhp,(u.hp + ((u.maxhp * 0.04) * dt)));
@@ -2793,15 +2823,15 @@ class Game {
     military = (u.typ !== "kobold");
     if ((u.scan <= 0)) {
       u.scan = 0.5;
-      amove = (T($283 = o) ? (gi(o, 0) === "amove") : $283);
+      amove = (T($286 = o) ? (gi(o, 0) === "amove") : $286);
       if ((((o == null) && (T(military) || (u.hit > (self.time - 3)))) || T(amove))) {
         if (((bound(u, "home") == null) || (math.hypot((u.x - gi(bound(u, "home"), 0)),(u.y - gi(bound(u, "home"), 1))) < (u.leash - 1)))) {
           en = self.enemies_near(u,gi(u.d, "sight"),!T(amove));
           if (T(en)) {
             u.resume = (T(amove) ? o : null);
-            $284 = ["attack", gi(en, 0).id];
-            u.order = $284;
-            o = $284;
+            $287 = ["attack", gi(en, 0).id];
+            u.order = $287;
+            o = $287;
           }
         }
       }
@@ -2830,7 +2860,7 @@ class Game {
   }
   update_healer(u,dt) {
     const self = this;
-    let hurt,total,t,n,o,amove,tx,ty,r,tt,$286,$287;
+    let hurt,total,t,n,o,amove,tx,ty,r,tt,$289,$290;
     if ((u.cool <= 0)) {
       u.cool = 0.4;
       hurt = sl(self.wounded_near(u,u.rng), null, HEAL_N);
@@ -2838,8 +2868,8 @@ class Game {
         u.cool = gi(u.d, "cd");
         u.atk_anim = 0.5;
         total = 0.0;
-        for (const $v285 of it(hurt)) {
-          t = $v285;
+        for (const $v288 of it(hurt)) {
+          t = $v288;
           n = Math.min(u.heal,(t.maxhp - t.hp));
           t.hp = iadd(t.hp, n);
           total = iadd(total, n);
@@ -2854,14 +2884,14 @@ class Game {
     if ((u.scan <= 0)) {
       u.scan = 0.5;
       amove = ((o != null) && (gi(o, 0) === "amove"));
-      u.hold = T((T($286 = amove) ? self.enemies_near(u,gi(u.d, "sight")) : $286));
+      u.hold = T((T($289 = amove) ? self.enemies_near(u,gi(u.d, "sight")) : $289));
       if (((bound(u, "home") == null) && ((o == null) || T(amove)))) {
         hurt = self.wounded_near(u,gi(u.d, "sight"));
         if ((T(hurt) && (self.dist_to(u,gi(hurt, 0)) > (u.rng - 0.5)))) {
           u.resume = o;
-          $287 = ["heal", gi(hurt, 0).id];
-          u.order = $287;
-          o = $287;
+          $290 = ["heal", gi(hurt, 0).id];
+          u.order = $290;
+          o = $290;
         }
       }
     }
@@ -2941,7 +2971,7 @@ class Game {
     }
     if ((r == null)) {
       if ((u.typ !== "kobold")) {
-        walls = (() => { const $r = []; for (const $v288 of it(self.enemies_near(u,3.5))) { const o = $v288; if (!(o.cat === "b")) continue; $r.push(o); } return $r; })();
+        walls = (() => { const $r = []; for (const $v291 of it(self.enemies_near(u,3.5))) { const o = $v291; if (!(o.cat === "b")) continue; $r.push(o); } return $r; })();
         if (T(walls)) {
           u.resume = u.order;
           u.order = ["attack", gi(walls, 0).id];
@@ -2994,8 +3024,8 @@ class Game {
     b.shield = (self.time + 120);
     p = gi(self.players, 0);
     lost = new D([]);
-    for (const $v289 of it(RES)) {
-      k = $v289;
+    for (const $v292 of it(RES)) {
+      k = $v292;
       v = int((gi(p.res, k) * 0.2));
       si(p.res, k, (gi(p.res, k) - v));
       si(lost, k, v);
@@ -3004,8 +3034,8 @@ class Game {
       }
     }
     home1 = self.main_nest(1);
-    for (const $v290 of it(((has([1, 2], by)) ? self.units(by) : []))) {
-      u = $v290;
+    for (const $v293 of it(((has([1, 2], by)) ? self.units(by) : []))) {
+      u = $v293;
       if ((T(u.order) && (has(["attack", "amove"], gi(u.order, 0))))) {
         if ((bound(u, "home") != null)) {
           [hx,hy] = bound(u, "home");
@@ -3022,7 +3052,7 @@ class Game {
   }
   take_loot(b,by) {
     const self = this;
-    let sg,res,loot,lim,k,has$,got,n,stock,half,v,cx,cy,$291,$292;
+    let sg,res,loot,lim,k,has$,got,n,stock,half,v,cx,cy,$294,$295;
     if (((self.mode !== "realm") || (!has(self.friendly, by)) || (!has(["feld", "hort"], b.typ)) || !T(b.done) || !T(self.foe(b.owner,by)))) {
       return null;
     }
@@ -3031,10 +3061,10 @@ class Game {
       if ((sg == null)) {
         return null;
       }
-      res = (T($291 = (T($292 = gi(self.allies, b.owner).get("snap")) ? $292 : new D([])).get("res")) ? $291 : new D([]));
+      res = (T($294 = (T($295 = gi(self.allies, b.owner).get("snap")) ? $295 : new D([])).get("res")) ? $294 : new D([]));
       [loot,lim] = [new D([]), (((b.typ === "hort") || (gi(self.main, b.owner) == null)) ? 0.2 : 0.1)];
-      for (const $v293 of it(((b.typ === "hort") ? RES : ["nahrung"]))) {
-        k = $v293;
+      for (const $v296 of it(((b.typ === "hort") ? RES : ["nahrung"]))) {
+        k = $v296;
         has$ = int(res.get(k,0));
         got = gi(sg, "loot").get(k,0);
         n = Math.max(0,Math.min(((b.typ === "hort") ? int((has$ * 0.1)) : int(b.food)),(Math.min(4000,int((has$ * lim))) - got)));
@@ -3046,25 +3076,25 @@ class Game {
     } else {
       loot = nest_loot(b.tier);
       stock = gi(self.players, b.owner).res;
-      for (const $v294 of it(loot)) {
-        k = $v294;
+      for (const $v297 of it(loot)) {
+        k = $v297;
         half = int((stock.get(k,0) * 0.5));
         si(stock, k, (gi(stock, k) - half));
         si(loot, k, Math.min(4000,add(gi(loot, k), half)));
       }
     }
     if ((by !== 0)) {
-      for (const $v295 of it(loot)) {
-        k = $v295;
+      for (const $v298 of it(loot)) {
+        k = $v298;
         si(loot, k, Math.floor(gi(loot, k) / 2));
         si(gi(self.players, by).res, k, iadd(gi(gi(self.players, by).res, k), gi(loot, k)));
       }
     }
-    for (const $v296 of it(loot.items())) {
-      [k,v] = $v296;
+    for (const $v299 of it(loot.items())) {
+      [k,v] = $v299;
       si(gi(self.players, 0).res, k, iadd(gi(gi(self.players, 0).res, k), v));
     }
-    loot = (() => { const $r = new D(); for (const $v297 of it(loot.items())) { const [k,v] = $v297; if (!(v > 0)) continue; $r.set(k, v); } return $r; })();
+    loot = (() => { const $r = new D(); for (const $v300 of it(loot.items())) { const [k,v] = $v300; if (!(v > 0)) continue; $r.set(k, v); } return $r; })();
     if (T(loot)) {
       [cx,cy] = b.center();
       self.events.append(["beute", by, b.typ, loot, cx, cy]);
@@ -3081,8 +3111,8 @@ class Game {
     }
     di(self.ents, e.id);
     if ((e.cat === "b")) {
-      for (const $v298 of it(e.tiles())) {
-        [tx,ty] = $v298;
+      for (const $v301 of it(e.tiles())) {
+        [tx,ty] = $v301;
         k = self.idx(tx,ty);
         if ((eq(gi(self.occ, k), e.id))) {
           si(self.occ, k, 0);
@@ -3090,8 +3120,8 @@ class Game {
         }
         self.update_pas(tx,ty);
       }
-      for (const $v299 of it(self.cells(e))) {
-        c = $v299;
+      for (const $v302 of it(self.cells(e))) {
+        c = $v302;
         s = self.bgrid.get(c);
         if (T(s)) {
           s.discard(e.id);
@@ -3112,8 +3142,8 @@ class Game {
         if ((by === 0)) {
           loot = lair_loot(e.lvl);
           p = gi(self.players, 0);
-          for (const $v300 of it(loot.items())) {
-            [k,v] = $v300;
+          for (const $v303 of it(loot.items())) {
+            [k,v] = $v303;
             si(p.res, k, iadd(gi(p.res, k), v));
           }
           self.msg(0,fmt("🕳️ Monsterhöhle (Stufe %d) zerstört! Beute: %s", [e.lvl, cost_text(loot)]));
@@ -3141,10 +3171,10 @@ class Game {
   }
   update_proj(dt) {
     const self = this;
-    let keep,p,t,tx,ty,dx,dy,d,st,$302;
+    let keep,p,t,tx,ty,dx,dy,d,st,$305;
     keep = [];
-    for (const $v301 of it(self.proj)) {
-      p = $v301;
+    for (const $v304 of it(self.proj)) {
+      p = $v304;
       t = self.ents.get(gi(p, "tid"));
       if ((t == null)) {
         continue;
@@ -3154,7 +3184,7 @@ class Game {
       d = math.hypot(dx,dy);
       st = (11 * dt);
       if ((d <= (st + 0.2))) {
-        self.damage(t,gi(p, "dmg"),(T($302 = self.ents.get(gi(p, "src"))) ? $302 : new _Src(gi(p, "owner"))));
+        self.damage(t,gi(p, "dmg"),(T($305 = self.ents.get(gi(p, "src"))) ? $305 : new _Src(gi(p, "owner"))));
         self.events.append(["boom", tx, ty]);
         continue;
       }
@@ -3177,7 +3207,7 @@ class Game {
   dropoff(u,kind) {
     const self = this;
     let bl,b,_;
-    bl = (() => { const $r = []; for (const $v303 of it(self.blds(u.owner))) { const b = $v303; if (!(T(b.done) && (has(b.d.get("drop",[]), kind)))) continue; $r.push(b); } return $r; })();
+    bl = (() => { const $r = []; for (const $v306 of it(self.blds(u.owner))) { const b = $v306; if (!(T(b.done) && (has(b.d.get("drop",[]), kind)))) continue; $r.push(b); } return $r; })();
     [b,_] = self.nearest(u.x,u.y,bl);
     return b;
   }
@@ -3230,7 +3260,7 @@ class Game {
       return null;
     }
     n = self.N;
-    if (!(() => { let $305,$306;  for (const $v304 of it(sl(NB, null, 4))) { const [dx,dy,] = $v304; if (((0 <= ($305 = add(gi(tile, 0), dx)) && $305 < n) && (0 <= ($306 = add(gi(tile, 1), dy)) && $306 < n) && T(gi(self.pas, add(add((add(gi(tile, 1), dy) * n), gi(tile, 0)), dx))))) return true; } return false; })()) {
+    if (!(() => { let $308,$309;  for (const $v307 of it(sl(NB, null, 4))) { const [dx,dy,] = $v307; if (((0 <= ($308 = add(gi(tile, 0), dx)) && $308 < n) && (0 <= ($309 = add(gi(tile, 1), dy)) && $309 < n) && T(gi(self.pas, add(add((add(gi(tile, 1), dy) * n), gi(tile, 0)), dx))))) return true; } return false; })()) {
       nxt = self.find_node(gi(tile, 0),gi(tile, 1),kind,8);
       if ((T(nxt) && (!eq(nxt, tile)))) {
         u.order = ["gather", nxt];
@@ -3268,7 +3298,7 @@ class Game {
   }
   do_farm(u,dt) {
     const self = this;
-    let b,r,take,$307,$308;
+    let b,r,take,$310,$311;
     b = self.ents.get(gi(u.order, 1));
     if (((b == null) || !T(b.done))) {
       u.order = (T(u.carry) ? ["drop", null] : null);
@@ -3285,7 +3315,7 @@ class Game {
       return null;
     }
     if (T(r)) {
-      if (!((b.x <= ($307 = u.x) && $307 < (b.x + 2)) && (b.y <= ($308 = u.y) && $308 < (b.y + 2)))) {
+      if (!((b.x <= ($310 = u.x) && $310 < (b.x + 2)) && (b.y <= ($311 = u.y) && $311 < (b.y + 2)))) {
         self.move_toward(u,(b.x + 1),(b.y + 1),dt);
         return null;
       }
@@ -3351,8 +3381,8 @@ class Game {
     if ((b.typ === "feld")) {
       u.order = ["farm", b.id];
     } else if ((b.typ === "lager")) {
-      for (const $v309 of it(["holz", "gold", "kristall"])) {
-        kind = $v309;
+      for (const $v312 of it(["holz", "gold", "kristall"])) {
+        kind = $v312;
         t = self.find_node((b.x + 1),(b.y + 1),kind,6);
         if (T(t)) {
           u.order = ["gather", t];
@@ -3360,7 +3390,7 @@ class Game {
         }
       }
     } else {
-      others = (() => { const $r = []; for (const $v310 of it(self.blds(u.owner))) { const o = $v310; if (!!T(o.done)) continue; $r.push(o); } return $r; })();
+      others = (() => { const $r = []; for (const $v313 of it(self.blds(u.owner))) { const o = $v313; if (!!T(o.done)) continue; $r.push(o); } return $r; })();
       [o,d] = self.nearest(u.x,u.y,others);
       if ((T(o) && (d < 12))) {
         u.order = ["build", o.id];
@@ -3369,35 +3399,35 @@ class Game {
   }
   separate() {
     const self = this;
-    let cells,many,force,u,cx,cy,fl,lst,near,dx,dy,a,b,mind,d,push,e,sgn,nx,ny,$312,$314,$315;
+    let cells,many,force,u,cx,cy,fl,lst,near,dx,dy,a,b,mind,d,push,e,sgn,nx,ny,$315,$317,$318;
     cells = new D([]);
-    many = (sum((() => { const $r = []; for (const $v311 of it(self.ents.values())) { const u = $v311; if (!(u.cat === "u")) continue; $r.push(1); } return $r; })()) > CROWD);
-    self.sep_odd = (T($312 = many) ? !T(self.sep_odd) : $312);
+    many = (sum((() => { const $r = []; for (const $v314 of it(self.ents.values())) { const u = $v314; if (!(u.cat === "u")) continue; $r.push(1); } return $r; })()) > CROWD);
+    self.sep_odd = (T($315 = many) ? !T(self.sep_odd) : $315);
     if (T(self.sep_odd)) {
       return null;
     }
     force = (T(many) ? 0.5 : 0.25);
-    for (const $v313 of it(self.ents.values())) {
-      u = $v313;
+    for (const $v316 of it(self.ents.values())) {
+      u = $v316;
       if ((u.cat === "u")) {
-        u.march = (T($315 = u.moving) ? (T($314 = (u.order != null)) ? (has(["move", "amove"], gi(u.order, 0))) : $314) : $315);
+        u.march = (T($318 = u.moving) ? (T($317 = (u.order != null)) ? (has(["move", "amove"], gi(u.order, 0))) : $317) : $318);
         cells.setdefault([int(u.x), int(u.y), T(u.d.get("fly"))],[]).append(u);
       }
     }
-    for (const $v316 of it(cells.items())) {
-      [[cx,cy,fl],lst] = $v316;
+    for (const $v319 of it(cells.items())) {
+      [[cx,cy,fl],lst] = $v319;
       near = list(lst);
-      for (const $v317 of it([[1, 0], [0, 1], [1, 1], [(-1), 1]])) {
-        [dx,dy] = $v317;
+      for (const $v320 of it([[1, 0], [0, 1], [1, 1], [(-1), 1]])) {
+        [dx,dy] = $v320;
         near = iadd(near, cells.get([add(cx, dx), add(cy, dy), fl],[]));
       }
       if ((len(near) < 2)) {
         continue;
       }
-      for (const $v318 of it(lst)) {
-        a = $v318;
-        for (const $v319 of it(near)) {
-          b = $v319;
+      for (const $v321 of it(lst)) {
+        a = $v321;
+        for (const $v322 of it(near)) {
+          b = $v322;
           if (((b.id <= a.id) || (T(a.march) && T(b.march)))) {
             continue;
           }
@@ -3415,8 +3445,8 @@ class Game {
               [dx,dy,d] = [random.uniform((-1),1), random.uniform((-1),1), 1.0];
             }
             push = (((mind - d) * force) / d);
-            for (const $v320 of it([[a, (-1)], [b, 1]])) {
-              [e,sgn] = $v320;
+            for (const $v323 of it([[a, (-1)], [b, 1]])) {
+              [e,sgn] = $v323;
               if (T(e.march)) {
                 continue;
               }
@@ -3444,8 +3474,8 @@ class Game {
     friendly = self.friendly;
     many = (len(self.ents) > CROWD);
     spots = new D([]);
-    for (const $v321 of it(self.ents.values())) {
-      e = $v321;
+    for (const $v324 of it(self.ents.values())) {
+      e = $v324;
       if (((!has(friendly, e.owner)) || (T(e.owner) && T(e.d.get("wall"))))) {
         continue;
       }
@@ -3459,12 +3489,12 @@ class Game {
         si(spots, key, r);
       }
       r2 = (r * r);
-      for (let $i322 = Math.max(0,int((cy - r))), $e322 = Math.min(n,(int(add(cy, r)) + 1)); $i322 < $e322; $i322++) {
-        y = $i322;
+      for (let $i325 = Math.max(0,int((cy - r))), $e325 = Math.min(n,(int(add(cy, r)) + 1)); $i325 < $e325; $i325++) {
+        y = $i325;
         dy = ((y + 0.5) - cy);
         row = (y * n);
-        for (let $i323 = Math.max(0,int((cx - r))), $e323 = Math.min(n,(int(add(cx, r)) + 1)); $i323 < $e323; $i323++) {
-          x = $i323;
+        for (let $i326 = Math.max(0,int((cx - r))), $e326 = Math.min(n,(int(add(cx, r)) + 1)); $i326 < $e326; $i326++) {
+          x = $i326;
           dx = ((x + 0.5) - cx);
           if ((add((dx * dx), (dy * dy)) <= r2)) {
             i = add(row, x);
@@ -3487,7 +3517,7 @@ class Game {
     if ((self.mode !== "raid")) {
       return null;
     }
-    left = (() => {  for (const $v324 of it(self.blds(1))) { const b = $v324; if ((!has(WALLS, b.typ))) return true; } return false; })();
+    left = (() => {  for (const $v327 of it(self.blds(1))) { const b = $v327; if ((!has(WALLS, b.typ))) return true; } return false; })();
     attackers = self.units(0);
     if ((!T(left) || !T(attackers) || (self.time >= RAID_TIME))) {
       self.finish_raid();
@@ -3499,14 +3529,14 @@ class Game {
     if ((self.winner != null)) {
       return null;
     }
-    left = sum((() => { const $r = []; for (const $v325 of it(self.blds(1))) { const b = $v325; if (!(!has(WALLS, b.typ))) continue; $r.push(1); } return $r; })());
+    left = sum((() => { const $r = []; for (const $v328 of it(self.blds(1))) { const b = $v328; if (!(!has(WALLS, b.typ))) continue; $r.push(1); } return $r; })());
     total = Math.max(1,self.raid_total);
     pct = ((total - left) / total);
     nest = (gi(self.main, 1) == null);
     stars = add(add(((pct >= 0.5) ? 1 : 0), (T(nest) ? 1 : 0)), ((left === 0) ? 1 : 0));
     frac = (T(stars) ? (0.2 * pct) : (0.05 * pct));
-    loot = (() => { const $r = new D(); for (const $v326 of it(gi(self.players, 1).res.items())) { const [k,v] = $v326; $r.set(k, Math.min(4000,int((v * frac)))); } return $r; })();
-    alive = (() => { const $r = new S(); for (const $v327 of it(self.units(0))) { const u = $v327; $r.add(u.rid); } return $r; })();
+    loot = (() => { const $r = new D(); for (const $v329 of it(gi(self.players, 1).res.items())) { const [k,v] = $v329; $r.set(k, Math.min(4000,int((v * frac)))); } return $r; })();
+    alive = (() => { const $r = new S(); for (const $v330 of it(self.units(0))) { const u = $v330; $r.add(u.rid); } return $r; })();
     self.result = mkdict(null, [["stars", stars], ["pct", pct], ["nest", nest], ["loot", loot], ["alive", alive], ["time", self.time], ["kills", gi(gi(self.players, 0).stats, "kills")]]);
     self.winner = (T(stars) ? 0 : 1);
     self.events.append(["raid_end", self.result]);
@@ -3515,42 +3545,42 @@ class Game {
     const self = this;
     let ents,e,res;
     ents = [];
-    for (const $v328 of it(self.ents.values())) {
-      e = $v328;
+    for (const $v331 of it(self.ents.values())) {
+      e = $v331;
       if ((e.cat === "b")) {
         ents.append(["b", e.id, e.typ, e.owner, e.x, e.y, round(e.hp,1), round(e.prog,3), e.tier, e.lvl, ((e.upg == null) ? null : round(e.upg,4)), list(e.queue), round(e.tprog,3), (T(e.rally) ? [gi(e.rally, 0), list(gi(e.rally, 1))] : null), round(e.food,1), round((e.spawn_t - self.time),1), list(e.kids)]);
       } else {
         ents.append(["u", e.id, e.typ, e.owner, round(e.x,2), round(e.y,2), round(e.hp,1), e.lvl, round(e.carry,2), e.ckind, _jo(e.order), _jo(e.resume), (T(bound(e, "home")) ? list(bound(e, "home")) : null), e.leash, e.lair]);
       }
     }
-    res = (() => { const $r = []; for (const $v329 of it(self.res_touched)) { const [x,y] = $v329; $r.push([x, y, ((has(self.res, [x, y])) ? round(gi(gi(self.res, [x, y]), 1),1) : 0)]); } return $r; })();
-    return new D([["v", 1], ["seed", self.seed], ["diff", self.diff], ["time", round(self.time,2)], ["next_id", self.next_id], ["main", list(self.main)], ["players", (() => { const $r = []; for (const $v330 of it(self.players)) { const p = $v330; $r.push(p.to_save()); } return $r; })()], ["ents", ents], ["res", res], ["seen", call(base64.b64encode(zlib.compress(bytearray(self.seen),9)), "decode", "ascii")], ["ai", (T(self.ai) ? self.ai.to_save() : new D([]))], ["lair_due", (() => { const $r = []; for (const $v331 of it(self.lair_due)) { const t = $v331; $r.push(round((t - self.time),1)); } return $r; })()], ["world", self.world], ["allies", (() => { let $333; const $r = new D(); for (const $v332 of it(self.allies.items())) { const [pid,a] = $v332; $r.set(str(pid), mkdict(a, [["dirty", T((T($333 = a.get("dirty")) ? $333 : (has(self.sieges, pid))))], ["ai", ((has(self.ally_ai, pid)) ? gi(self.ally_ai, pid).to_save() : new D([]))]])); } return $r; })()], ["glut", [((self.glut_due == null) ? null : round((self.glut_due - self.time),1)), self.glut_level]]]);
+    res = (() => { const $r = []; for (const $v332 of it(self.res_touched)) { const [x,y] = $v332; $r.push([x, y, ((has(self.res, [x, y])) ? round(gi(gi(self.res, [x, y]), 1),1) : 0)]); } return $r; })();
+    return new D([["v", 1], ["seed", self.seed], ["diff", self.diff], ["time", round(self.time,2)], ["next_id", self.next_id], ["main", list(self.main)], ["players", (() => { const $r = []; for (const $v333 of it(self.players)) { const p = $v333; $r.push(p.to_save()); } return $r; })()], ["ents", ents], ["res", res], ["seen", call(base64.b64encode(zlib.compress(bytearray(self.seen),9)), "decode", "ascii")], ["ai", (T(self.ai) ? self.ai.to_save() : new D([]))], ["lair_due", (() => { const $r = []; for (const $v334 of it(self.lair_due)) { const t = $v334; $r.push(round((t - self.time),1)); } return $r; })()], ["world", self.world], ["allies", (() => { let $336; const $r = new D(); for (const $v335 of it(self.allies.items())) { const [pid,a] = $v335; $r.set(str(pid), mkdict(a, [["dirty", T((T($336 = a.get("dirty")) ? $336 : (has(self.sieges, pid))))], ["ai", ((has(self.ally_ai, pid)) ? gi(self.ally_ai, pid).to_save() : new D([]))]])); } return $r; })()], ["glut", [((self.glut_due == null) ? null : round((self.glut_due - self.time),1)), self.glut_level]]]);
   }
   static from_save(d) {
     const cls = this;
-    let g,p,pd,ally_ai,k,a,pid,x,y,t,row,_,eid,typ,owner,hp,prog,tier,lvl,upg,queue,tprog,rally,food,sp,kids,tx,ty,b,carry,ckind,order,resume,home,leash,lair,u,h,bx,by,seen,ad,gl,$335,$337,$338,$339,$340,$342,$344,$351,$356,$360,$361;
+    let g,p,pd,ally_ai,k,a,pid,x,y,t,row,_,eid,typ,owner,hp,prog,tier,lvl,upg,queue,tprog,rally,food,sp,kids,tx,ty,b,carry,ckind,order,resume,home,leash,lair,u,h,bx,by,seen,ad,gl,$338,$340,$341,$342,$343,$345,$347,$354,$359,$363,$364;
     g = new cls(d.get("diff","mittel"),gi(d, "seed"),"realm",undefined,undefined,false,d.get("world"));
     g.time = float(d.get("time",0));
     g.next_id = int(d.get("next_id",1));
-    for (const $v334 of it(zip(g.players,(T($335 = d.get("players")) ? $335 : [])))) {
-      [p,pd] = $v334;
+    for (const $v337 of it(zip(g.players,(T($338 = d.get("players")) ? $338 : [])))) {
+      [p,pd] = $v337;
       p.load(pd);
     }
     ally_ai = new D([]);
-    for (const $v336 of it((T($337 = d.get("allies")) ? $337 : new D([])).items())) {
-      [k,a] = $v336;
+    for (const $v339 of it((T($340 = d.get("allies")) ? $340 : new D([])).items())) {
+      [k,a] = $v339;
       try {
         pid = int(k);
         if ((has(ALLY_PIDS, pid))) {
           if (!T(a.get("mid"))) {
-            si(ally_ai, pid, (T($338 = a.get("ai")) ? $338 : new D([])));
+            si(ally_ai, pid, (T($341 = a.get("ai")) ? $341 : new D([])));
           }
-          si(g.allies, pid, mkdict(null, [["kind", a.get("kind","ai")], ["name", sl(str(a.get("name","Verbündete")), null, 24)], ["pin", a.get("pin")], ["t", float(a.get("t",0))], ["base", list((T($339 = a.get("base")) ? $339 : [0, 0]))], ["lead", a.get("lead")]]));
+          si(g.allies, pid, mkdict(null, [["kind", a.get("kind","ai")], ["name", sl(str(a.get("name","Verbündete")), null, 24)], ["pin", a.get("pin")], ["t", float(a.get("t",0))], ["base", list((T($342 = a.get("base")) ? $342 : [0, 0]))], ["lead", a.get("lead")]]));
           if (T(a.get("hkey"))) {
             si(gi(g.allies, pid), "hkey", gi(a, "hkey"));
           }
           if (T(a.get("mid"))) {
-            gi(g.allies, pid).update(mkdict(null, [["mid", gi(a, "mid")], ["slot", int(gi(a, "slot"))], ["snap", a.get("snap")], ["until", float((T($340 = a.get("until")) ? $340 : 0))], ["dirty", T(a.get("dirty"))]]));
+            gi(g.allies, pid).update(mkdict(null, [["mid", gi(a, "mid")], ["slot", int(gi(a, "slot"))], ["snap", a.get("snap")], ["until", float((T($343 = a.get("until")) ? $343 : 0))], ["dirty", T(a.get("dirty"))]]));
           }
         }
       } catch ($e) {
@@ -3559,8 +3589,8 @@ class Game {
     }
     g.refresh_friendly();
     g.check_truce();
-    for (const $v341 of it((T($342 = d.get("res")) ? $342 : []))) {
-      [x,y,a] = $v341;
+    for (const $v344 of it((T($345 = d.get("res")) ? $345 : []))) {
+      [x,y,a] = $v344;
       t = [int(x), int(y)];
       if ((a <= 0)) {
         g.remove_res(t);
@@ -3569,18 +3599,18 @@ class Game {
         g.res_touched.add(t);
       }
     }
-    for (const $v343 of it((T($344 = d.get("ents")) ? $344 : []))) {
-      row = $v343;
+    for (const $v346 of it((T($347 = d.get("ents")) ? $347 : []))) {
+      row = $v346;
       try {
         if ((gi(row, 0) === "b")) {
           [_,eid,typ,owner,x,y,hp,prog,tier,lvl,upg,queue,tprog,rally,food,sp,kids] = row;
-          if ((() => {  for (const $v345 of it((() => { const $r = []; for (let $i346 = 0, $e346 = gi(gi(BLDS, typ), "size"); $i346 < $e346; $i346++) { const j = $i346; for (let $i347 = 0, $e347 = gi(gi(BLDS, typ), "size"); $i347 < $e347; $i347++) { const i = $i347; $r.push([add(x, i), add(y, j)]); } } return $r; })())) { const [tx,ty] = $v345; if (T(gi(g.occ, g.idx(tx,ty)))) return true; } return false; })()) {
+          if ((() => {  for (const $v348 of it((() => { const $r = []; for (let $i349 = 0, $e349 = gi(gi(BLDS, typ), "size"); $i349 < $e349; $i349++) { const j = $i349; for (let $i350 = 0, $e350 = gi(gi(BLDS, typ), "size"); $i350 < $e350; $i350++) { const i = $i350; $r.push([add(x, i), add(y, j)]); } } return $r; })())) { const [tx,ty] = $v348; if (T(gi(g.occ, g.idx(tx,ty)))) return true; } return false; })()) {
             continue;
           }
-          for (let $i348 = x, $e348 = add(x, gi(gi(BLDS, typ), "size")); $i348 < $e348; $i348++) {
-            tx = $i348;
-            for (let $i349 = y, $e349 = add(y, gi(gi(BLDS, typ), "size")); $i349 < $e349; $i349++) {
-              ty = $i349;
+          for (let $i351 = x, $e351 = add(x, gi(gi(BLDS, typ), "size")); $i351 < $e351; $i351++) {
+            tx = $i351;
+            for (let $i352 = y, $e352 = add(y, gi(gi(BLDS, typ), "size")); $i352 < $e352; $i352++) {
+              ty = $i352;
               g.remove_res([tx, ty]);
             }
           }
@@ -3589,7 +3619,7 @@ class Game {
           b.set_stats();
           [b.prog,b.hp] = [float(prog), float(hp)];
           b.upg = upg;
-          b.queue = (() => { const $r = []; for (const $v350 of it(queue)) { const q = $v350; if (!(has(UNITS, q))) continue; $r.push(q); } return $r; })();
+          b.queue = (() => { const $r = []; for (const $v353 of it(queue)) { const q = $v353; if (!(has(UNITS, q))) continue; $r.push(q); } return $r; })();
           b.tprog = float(tprog);
           b.rally = (T(rally) ? [gi(rally, 0), list(gi(rally, 1))] : null);
           b.food = float(food);
@@ -3602,13 +3632,13 @@ class Game {
           [u.carry,u.ckind] = [float(carry), ckind];
           [u.order,u.resume] = [_jl(order), _jl(resume)];
           u.home = (T(home) ? list(home) : null);
-          [u.leash,u.lair] = [float((T($351 = leash) ? $351 : 0)), lair];
+          [u.leash,u.lair] = [float((T($354 = leash) ? $354 : 0)), lair];
         }
       } catch ($e) {
         continue;
       }
     }
-    g.main = ((() => { let $353; const $r = []; for (const $v352 of it((T($353 = d.get("main")) ? $353 : [null, null, null]))) { const m = $v352; $r.push(((has(g.ents, m)) ? m : null)); } return $r; })() + mul([null], 0));
+    g.main = ((() => { let $356; const $r = []; for (const $v355 of it((T($356 = d.get("main")) ? $356 : [null, null, null]))) { const m = $v355; $r.push(((has(g.ents, m)) ? m : null)); } return $r; })() + mul([null], 0));
     while ((len(g.main) < N_PLAYERS)) {
       g.main.append(null);
     }
@@ -3618,10 +3648,10 @@ class Game {
         si(g.main, 0, gi(h, 0).id);
       } else {
         [bx,by] = gi(g.base, 0);
-        for (let $i354 = bx, $e354 = (bx + 3); $i354 < $e354; $i354++) {
-          tx = $i354;
-          for (let $i355 = by, $e355 = (by + 3); $i355 < $e355; $i355++) {
-            ty = $i355;
+        for (let $i357 = bx, $e357 = (bx + 3); $i357 < $e357; $i357++) {
+          tx = $i357;
+          for (let $i358 = by, $e358 = (by + 3); $i358 < $e358; $i358++) {
+            ty = $i358;
             g.remove_res([tx, ty]);
           }
         }
@@ -3638,17 +3668,17 @@ class Game {
     } catch ($e) {
     }
     if (T(g.ai)) {
-      g.ai.load((T($356 = d.get("ai")) ? $356 : new D([])));
+      g.ai.load((T($359 = d.get("ai")) ? $359 : new D([])));
     }
-    for (const $v357 of it(ally_ai.items())) {
-      [pid,ad] = $v357;
+    for (const $v360 of it(ally_ai.items())) {
+      [pid,ad] = $v360;
       si(g.ally_ai, pid, new AllyAI(g,pid));
       gi(g.ally_ai, pid).load(ad);
     }
-    g.lair_due = (() => { let $359; const $r = []; for (const $v358 of it((T($359 = d.get("lair_due")) ? $359 : []))) { const t = $v358; $r.push((g.time + float(t))); } return $r; })();
-    gl = (T($360 = d.get("glut")) ? $360 : [null, 0]);
+    g.lair_due = (() => { let $362; const $r = []; for (const $v361 of it((T($362 = d.get("lair_due")) ? $362 : []))) { const t = $v361; $r.push((g.time + float(t))); } return $r; })();
+    gl = (T($363 = d.get("glut")) ? $363 : [null, 0]);
     g.glut_due = ((gi(gl, 0) == null) ? null : (g.time + float(gi(gl, 0))));
-    g.glut_level = int((T($361 = gi(gl, 1)) ? $361 : 0));
+    g.glut_level = int((T($364 = gi(gl, 1)) ? $364 : 0));
     g.events.clear();
     g.queen_new = (g.ensure_queen() != null);
     g.recount();
@@ -3660,12 +3690,12 @@ class Game {
     const self = this;
     let gains,u,kind,b,cap,p,k,bid,job;
     secs = Math.max(0,Math.min(OFFLINE_MAX,secs));
-    gains = (() => { const $r = new D(); for (const $v362 of it(RES)) { const k = $v362; $r.set(k, 0); } return $r; })();
+    gains = (() => { const $r = new D(); for (const $v365 of it(RES)) { const k = $v365; $r.set(k, 0); } return $r; })();
     if ((secs < 60)) {
       return gains;
     }
-    for (const $v363 of it(self.units(0))) {
-      u = $v363;
+    for (const $v366 of it(self.units(0))) {
+      u = $v366;
       if (((u.typ !== "kobold") || !T(u.order))) {
         continue;
       }
@@ -3678,21 +3708,21 @@ class Game {
       }
       si(gains, kind, (gi(gains, kind) + ((gi(GATHER, kind) * secs) * 0.25)));
     }
-    for (const $v364 of it(self.blds(0,"fischer"))) {
-      b = $v364;
+    for (const $v367 of it(self.blds(0,"fischer"))) {
+      b = $v367;
       if (T(b.done)) {
         si(gains, "nahrung", (gi(gains, "nahrung") + (((b.catch(gi(self.players, 0).tech_n("fischer")) / FISH_TIME) * secs) * 0.25)));
       }
     }
     cap = (2000 + (500 * self.nest_tier(0)));
     p = gi(self.players, 0);
-    for (const $v365 of it(gains)) {
-      k = $v365;
+    for (const $v368 of it(gains)) {
+      k = $v368;
       si(gains, k, int(Math.min(cap,gi(gains, k))));
       si(p.res, k, iadd(gi(p.res, k), gi(gains, k)));
     }
-    for (const $v366 of it(self.blds(0))) {
-      b = $v366;
+    for (const $v369 of it(self.blds(0))) {
+      b = $v369;
       if ((b.upg != null)) {
         b.upg = (b.upg + (secs / upg_time(b.tier)));
         if ((b.upg >= 1)) {
@@ -3709,8 +3739,8 @@ class Game {
         self.finish_wall_upgrade(p);
       }
     }
-    for (const $v367 of it(list(p.lab.items()))) {
-      [bid,job] = $v367;
+    for (const $v370 of it(list(p.lab.items()))) {
+      [bid,job] = $v370;
       si(job, 1, (gi(job, 1) + (secs / gi(gi(TECHS, gi(job, 0)), "time"))));
       if (((gi(job, 1) >= 1) && (has(self.ents, bid)))) {
         self.finish_research(0,bid);
@@ -3723,7 +3753,7 @@ function _jo(o) {
   if ((o == null)) {
     return null;
   }
-  return (() => { const $r = []; for (const $v368 of it(o)) { const v = $v368; $r.push((isinstance(v, "tuple") ? list(v) : v)); } return $r; })();
+  return (() => { const $r = []; for (const $v371 of it(o)) { const v = $v371; $r.push((isinstance(v, "tuple") ? list(v) : v)); } return $r; })();
 }
 function _jl(o) {
   let k;
@@ -3806,8 +3836,8 @@ class AI {
     s = gi(gi(BLDS, typ), "size");
     [cx,cy] = near;
     cands = [];
-    for (let $i369 = 0, $e369 = 140; $i369 < $e369; $i369++) {
-      _ = $i369;
+    for (let $i372 = 0, $e372 = 140; $i372 < $e372; $i372++) {
+      _ = $i372;
       a = g.rnd.uniform(0,(2 * math.pi));
       r = g.rnd.uniform(rmin,rmax);
       [x,y] = [int(((cx + (math.cos(a) * r)) - (s / 2))), int(((cy + (math.sin(a) * r)) - (s / 2)))];
@@ -3825,10 +3855,10 @@ class AI {
     const self = this;
     let g,j,i,tx,ty;
     g = self.g;
-    for (let $i370 = (-1), $e370 = (s + 1); $i370 < $e370; $i370++) {
-      j = $i370;
-      for (let $i371 = (-1), $e371 = (s + 1); $i371 < $e371; $i371++) {
-        i = $i371;
+    for (let $i373 = (-1), $e373 = (s + 1); $i373 < $e373; $i373++) {
+      j = $i373;
+      for (let $i374 = (-1), $e374 = (s + 1); $i374 < $e374; $i374++) {
+        i = $i374;
         [tx,ty] = [add(x, i), add(y, j)];
         if ((T(g.inb(tx,ty)) && T(gi(g.occ, g.idx(tx,ty))))) {
           return false;
@@ -3839,40 +3869,40 @@ class AI {
   }
   build(typ,near=null,builders=1) {
     const self = this;
-    let g,pos,kob,r,$372;
+    let g,pos,kob,r,$375;
     g = self.g;
-    pos = self.spot(typ,(T($372 = near) ? $372 : self.home()));
+    pos = self.spot(typ,(T($375 = near) ? $375 : self.home()));
     if (!T(pos)) {
       return false;
     }
-    kob = (() => { const $r = []; for (const $v373 of it(g.units(self.pid))) { const u = $v373; if (!(u.typ === "kobold")) continue; $r.push(u); } return $r; })();
+    kob = (() => { const $r = []; for (const $v376 of it(g.units(self.pid))) { const u = $v376; if (!(u.typ === "kobold")) continue; $r.push(u); } return $r; })();
     sort(kob, {key: ((u) => { return [((u.order == null) ? 0 : ((gi(u.order, 0) === "gather") ? 1 : 2)), math.hypot((u.x - gi(pos, 0)),(u.y - gi(pos, 1)))]; })});
     r = g.cmd_build(sl(kob, null, builders),typ,gi(pos, 0),gi(pos, 1),self.pid);
     return !isinstance(r, "str");
   }
   think() {
     const self = this;
-    let g,p,pid,units,kob,army,hort,blds,have,b,hx,hy,building,t,max_tier,saving,cost,err,typ,idle,want,count,u,k,tot,kind,fields,threat,$385,$389;
+    let g,p,pid,units,kob,army,hort,blds,have,b,hx,hy,building,t,max_tier,saving,cost,err,typ,idle,want,count,u,k,tot,kind,fields,threat,$388,$392;
     [g,p,pid] = [self.g, self.p, self.pid];
     units = g.units(pid);
-    kob = (() => { const $r = []; for (const $v374 of it(units)) { const u = $v374; if (!(u.typ === "kobold")) continue; $r.push(u); } return $r; })();
-    army = (() => { const $r = []; for (const $v375 of it(units)) { const u = $v375; if (!(u.typ !== "kobold")) continue; $r.push(u); } return $r; })();
+    kob = (() => { const $r = []; for (const $v377 of it(units)) { const u = $v377; if (!(u.typ === "kobold")) continue; $r.push(u); } return $r; })();
+    army = (() => { const $r = []; for (const $v378 of it(units)) { const u = $v378; if (!(u.typ !== "kobold")) continue; $r.push(u); } return $r; })();
     hort = g.main_nest(pid);
     if ((hort == null)) {
       return null;
     }
     blds = g.blds(pid);
     have = new D([]);
-    for (const $v376 of it(blds)) {
-      b = $v376;
+    for (const $v379 of it(blds)) {
+      b = $v379;
       si(have, b.typ, (have.get(b.typ,0) + 1));
     }
     [hx,hy] = self.home();
     if ((((len(kob) + len(hort.queue)) < self.worker_goal()) && !T(hort.queue) && (gi(p.res, "nahrung") >= 50) && (hort.upg == null))) {
       g.cmd_train(hort,"kobold");
     }
-    building = (() => { const $r = []; for (const $v377 of it(blds)) { const b = $v377; if (!!T(b.done)) continue; $r.push(b); } return $r; })();
-    if ((((p.cap - p.pop) <= 3) && (p.cap < AI_POP) && !(() => {  for (const $v378 of it(building)) { const b = $v378; if ((b.typ === "hoehle")) return true; } return false; })() && (gi(p.res, "holz") >= 30))) {
+    building = (() => { const $r = []; for (const $v380 of it(blds)) { const b = $v380; if (!!T(b.done)) continue; $r.push(b); } return $r; })();
+    if ((((p.cap - p.pop) <= 3) && (p.cap < AI_POP) && !(() => {  for (const $v381 of it(building)) { const b = $v381; if ((b.typ === "hoehle")) return true; } return false; })() && (gi(p.res, "holz") >= 30))) {
       self.build("hoehle");
     }
     if ((!T(have.get("lager")) && (gi(p.res, "holz") >= 100) && ((g.time - self.t0) > 40))) {
@@ -3911,8 +3941,8 @@ class AI {
     if (((p.age >= 3) && !T(have.get("horst")) && T(p.afford(gi(gi(BLDS, "horst"), "cost"))))) {
       self.build("horst");
     }
-    for (const $v379 of it(blds)) {
-      b = $v379;
+    for (const $v382 of it(blds)) {
+      b = $v382;
       if ((T(b.done) && (b.upg == null) && (has(["brut", "nest", "horst", "turm", "hoehle"], b.typ)) && (b.tier < (hort.tier - 1)) && (g.rnd.random() < 0.2))) {
         [cost,err] = g.upg_check(b);
         if ((!T(err) && !T(saving))) {
@@ -3923,8 +3953,8 @@ class AI {
     if (((!T(g.find_node(hx,hy,"nahrung",12)) || (gi(p.res, "holz") > 250)) && (have.get("feld",0) < Math.max(3,Math.floor(len(kob) / 3))) && (gi(p.res, "holz") >= 60))) {
       self.build("feld");
     }
-    for (const $v380 of it(blds)) {
-      b = $v380;
+    for (const $v383 of it(blds)) {
+      b = $v383;
       if ((!T(b.done) || T(b.queue) || !T(b.d.get("train")) || (has(["hort", "posten"], b.typ)) || (b.upg != null))) {
         continue;
       }
@@ -3935,30 +3965,30 @@ class AI {
       if (((len(army) >= (6 + (2 * p.age))) && T(saving))) {
         continue;
       }
-      if ((() => {  for (const $v381 of it(gi(gi(UNITS, typ), "cost").items())) { const [k,v] = $v381; if (!((gi(p.res, k) - v) >= (saving.get(k,0) * 0.8))) return false; } return true; })()) {
+      if ((() => {  for (const $v384 of it(gi(gi(UNITS, typ), "cost").items())) { const [k,v] = $v384; if (!((gi(p.res, k) - v) >= (saving.get(k,0) * 0.8))) return false; } return true; })()) {
         g.cmd_train(b,typ);
       }
     }
-    idle = (() => { const $r = []; for (const $v382 of it(kob)) { const u = $v382; if (!(u.order == null)) continue; $r.push(u); } return $r; })();
+    idle = (() => { const $r = []; for (const $v385 of it(kob)) { const u = $v385; if (!(u.order == null)) continue; $r.push(u); } return $r; })();
     if (T(idle)) {
       want = gi(self.WANT, p.age);
-      count = (() => { const $r = new D(); for (const $v383 of it(RES)) { const k = $v383; $r.set(k, 0); } return $r; })();
-      for (const $v384 of it(kob)) {
-        u = $v384;
+      count = (() => { const $r = new D(); for (const $v386 of it(RES)) { const k = $v386; $r.set(k, 0); } return $r; })();
+      for (const $v387 of it(kob)) {
+        u = $v387;
         if ((T(u.order) && (has(["gather", "farm"], gi(u.order, 0))))) {
-          k = ((gi(u.order, 0) === "farm") ? "nahrung" : ((has(g.res, gi(u.order, 1))) ? gi(gi(NODES, gi(gi(g.res, gi(u.order, 1)), 0)), 0) : (T($385 = u.ckind) ? $385 : "holz")));
+          k = ((gi(u.order, 0) === "farm") ? "nahrung" : ((has(g.res, gi(u.order, 1))) ? gi(gi(NODES, gi(gi(g.res, gi(u.order, 1)), 0)), 0) : (T($388 = u.ckind) ? $388 : "holz")));
           si(count, k, (gi(count, k) + 1));
         }
       }
-      for (const $v386 of it(idle)) {
-        u = $v386;
+      for (const $v389 of it(idle)) {
+        u = $v389;
         tot = (sum(count.values()) + 1);
         kind = max(want, {key: ((k) => { return (gi(want, k) - (gi(count, k) / tot)); })});
-        fields = (() => { const $r = []; for (const $v387 of it(blds)) { const b = $v387; if (!((b.typ === "feld") && T(b.done) && !(() => {  for (const $v388 of it(kob)) { const o = $v388; if ((eq(o.order, ["farm", b.id]))) return true; } return false; })())) continue; $r.push(b); } return $r; })();
+        fields = (() => { const $r = []; for (const $v390 of it(blds)) { const b = $v390; if (!((b.typ === "feld") && T(b.done) && !(() => {  for (const $v391 of it(kob)) { const o = $v391; if ((eq(o.order, ["farm", b.id]))) return true; } return false; })())) continue; $r.push(b); } return $r; })();
         if (((kind === "nahrung") && T(fields))) {
           u.order = ["farm", gi(fields, 0).id];
         } else {
-          t = (T($389 = g.find_node(u.x,u.y,kind,20)) ? $389 : g.find_node(u.x,u.y,"holz",30));
+          t = (T($392 = g.find_node(u.x,u.y,kind,20)) ? $392 : g.find_node(u.x,u.y,"holz",30));
           if (T(t)) {
             u.order = ["gather", t];
           }
@@ -3966,10 +3996,10 @@ class AI {
         si(count, kind, (gi(count, kind) + 1));
       }
     }
-    threat = (() => { const $r = []; for (const $v390 of it(g.units())) { const e = $v390; if (!(T(g.foe(e.owner,pid)) && (math.hypot((e.x - hx),(e.y - hy)) < 16))) continue; $r.push(e); } return $r; })();
+    threat = (() => { const $r = []; for (const $v393 of it(g.units())) { const e = $v393; if (!(T(g.foe(e.owner,pid)) && (math.hypot((e.x - hx),(e.y - hy)) < 16))) continue; $r.push(e); } return $r; })();
     if (T(threat)) {
-      for (const $v391 of it(army)) {
-        u = $v391;
+      for (const $v394 of it(army)) {
+        u = $v394;
         if ((!T(u.order) || (gi(u.order, 0) !== "attack"))) {
           u.order = ["attack", gi(threat, 0).id];
         }
@@ -3980,10 +4010,10 @@ class AI {
   }
   offense(army) {
     const self = this;
-    let g,target,tx,ty,$392,$393;
+    let g,target,tx,ty,$395,$396;
     g = self.g;
     if (((g.time >= self.next_attack) && (len(army) >= Math.min(self.wave,40)))) {
-      target = (T($393 = g.main_nest(0)) ? $393 : gi((T($392 = g.blds(0)) ? $392 : [null]), 0));
+      target = (T($396 = g.main_nest(0)) ? $396 : gi((T($395 = g.blds(0)) ? $395 : [null]), 0));
       if (T(target)) {
         [tx,ty] = target.center();
         g.cmd_move(army,tx,ty,true);
@@ -4030,8 +4060,8 @@ class AllyAI extends AI {
       return null;
     }
     p = self.p;
-    for (const $v394 of it([["gold", "nahrung"], ["gold", "holz"], ["kristall", "nahrung"]])) {
-      [want,have] = $v394;
+    for (const $v397 of it([["gold", "nahrung"], ["gold", "holz"], ["kristall", "nahrung"]])) {
+      [want,have] = $v397;
       if (((gi(p.res, want) < 80) && (gi(p.res, have) > 400))) {
         si(p.res, have, (gi(p.res, have) - 100));
         si(p.res, want, (gi(p.res, want) + 40));
@@ -4041,7 +4071,7 @@ class AllyAI extends AI {
   }
   offense(army) {
     const self = this;
-    let g,h0,hx,hy,threat,free,u,target,tx,ty,$399;
+    let g,h0,hx,hy,threat,free,u,target,tx,ty,$402;
     g = self.g;
     if (!T(army)) {
       return null;
@@ -4052,11 +4082,11 @@ class AllyAI extends AI {
     h0 = g.main_nest(0);
     if (T(h0)) {
       [hx,hy] = h0.center();
-      threat = (() => { const $r = []; for (const $v395 of it(g.units())) { const e = $v395; if (!(T(g.foe(e.owner,0)) && (math.hypot((e.x - hx),(e.y - hy)) < 20))) continue; $r.push(e); } return $r; })();
+      threat = (() => { const $r = []; for (const $v398 of it(g.units())) { const e = $v398; if (!(T(g.foe(e.owner,0)) && (math.hypot((e.x - hx),(e.y - hy)) < 20))) continue; $r.push(e); } return $r; })();
       if (T(threat)) {
-        free = (() => { const $r = []; for (const $v396 of it(army)) { const u = $v396; if (!(!T(u.order) || (gi(u.order, 0) !== "attack"))) continue; $r.push(u); } return $r; })();
-        for (const $v397 of it(free)) {
-          u = $v397;
+        free = (() => { const $r = []; for (const $v399 of it(army)) { const u = $v399; if (!(!T(u.order) || (gi(u.order, 0) !== "attack"))) continue; $r.push(u); } return $r; })();
+        for (const $v400 of it(free)) {
+          u = $v400;
           u.order = ["attack", gi(threat, 0).id];
         }
         if ((T(free) && ((g.time - self.helped) > 60))) {
@@ -4068,7 +4098,7 @@ class AllyAI extends AI {
       }
     }
     if (((g.time >= self.next_attack) && (len(army) >= Math.min(self.wave,self.army_cap())))) {
-      target = (T($399 = g.main_nest(1)) ? $399 : ((() => {  for (const $v398 of it(g.blds(1))) { const b = $v398; return b; } return undefined; })() ?? null));
+      target = (T($402 = g.main_nest(1)) ? $402 : ((() => {  for (const $v401 of it(g.blds(1))) { const b = $v401; return b; } return undefined; })() ?? null));
       if (T(target)) {
         [tx,ty] = target.center();
         g.cmd_move(army,tx,ty,true);
@@ -4081,12 +4111,12 @@ class AllyAI extends AI {
   }
   rival_offense(army) {
     const self = this;
-    let g,target,tx,ty,$401;
+    let g,target,tx,ty,$404;
     g = self.g;
     if (((g.time < self.next_attack) || (len(army) < Math.min(self.wave,self.army_cap())))) {
       return null;
     }
-    target = (T($401 = g.main_nest(0)) ? $401 : ((() => {  for (const $v400 of it(g.blds(0))) { const b = $v400; return b; } return undefined; })() ?? null));
+    target = (T($404 = g.main_nest(0)) ? $404 : ((() => {  for (const $v403 of it(g.blds(0))) { const b = $v403; return b; } return undefined; })() ?? null));
     if (!T(target)) {
       return null;
     }
