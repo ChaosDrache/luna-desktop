@@ -10,6 +10,7 @@ import { KI } from "./ki.js";
 import { Auge } from "./auge.js";
 import { sprich, stille } from "./stimme.js";
 import { aufraeumen } from "./fotos.js";
+import { Feedback, neuesMelden } from "./feedback.js";
 
 export const $ = s => document.querySelector(s);
 /** Kleine Bauhilfe: h("div.karte", {onclick}, "Text", kind …) – Text wird nie als HTML gelesen. */
@@ -43,7 +44,7 @@ class App {
     const txt = t => { $("#lade-text").textContent = t; }, bar = k => { $("#lade-balken").style.width = k * 100 + "%"; };
     $("#lade-bild").src = `bilder/outfits/${slug(this.d.outfit)}.webp`;
     if (!window.isSecureContext) { txt("Luna braucht eine sichere Adresse (https)."); return; }
-    this.t = await (await fetch("daten.json")).json(); bar(.1); this.netz = new Netz(this); this.ki = new KI(this); this.auge = new Auge(this);
+    this.t = await (await fetch("daten.json")).json(); bar(.1); this.netz = new Netz(this); this.ki = new KI(this); this.auge = new Auge(this); this.feedback = new Feedback(this);
     if (!this.darf(this.d.outfit)) this.d.outfit = "Bluse und Rock";
     try {
       this.fig = new Figur($("#luna")); this.fig.area = [.2, .87]; await this.fig.init("modelle/"); bar(.2);
@@ -55,7 +56,7 @@ class App {
     addEventListener("pagehide", () => this.save());
     setTimeout(() => { $("#laden-schirm").classList.add("weg"); setTimeout(() => $("#laden-schirm").hidden = true, 600); this.begruessen(); if (/[?&]installieren/.test(location.search) && !this.alsApp()) { history.replaceState(null, "", location.pathname); this.geh("installieren"); } const auf = new URLSearchParams(location.search).get("auf"); if (auf !== null) { history.replaceState(null, "", location.pathname); this.auf(auf); } }, 150);
     navigator.serviceWorker?.addEventListener("message", e => { if (typeof e.data?.auf === "string") this.auf(e.data.auf); });
-    this.zaehle("days", tagName(), "set"); this.netz.start(); aufraeumen(this.d.verlauf); navigator.storage?.persist?.();
+    this.zaehle("days", tagName(), "set"); this.netz.start(); this.feedback.start(); neuesMelden(this); aufraeumen(this.d.verlauf); navigator.storage?.persist?.();
     if ("serviceWorker" in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => { });
   }
   /** Benachrichtigung angetippt: gleich an die richtige Stelle. */

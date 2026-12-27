@@ -7,6 +7,7 @@ import { kannSprechen, kannHoeren, hoer, deutsch, sprich, stille } from "./stimm
 import { spielStart } from "./spiele.js";
 import { kiKarte } from "./ki.js";
 import { augeKarte, augeLaden, offenes } from "./auge.js";
+import { feedbackSeite, neuesSeite } from "./feedback.js";
 const uhr = ts => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const kachel = (e, t, f, zahl) => h("button.kachel", { onclick: f }, h("span", null, e), t, zahl ? h("em.zahl", null, zahl) : null);
 const zeile = (emo, titel, text, rechts, at) => h((at?.onclick ? "button" : "div") + ".zeile", at, h("span.emo", null, emo), h("div", null, h("b", null, titel), text && h("small", null, text)), rechts);
@@ -180,8 +181,9 @@ export const seiten = {
     const [e, f] = eingabe({ max: 1000, text: "Nachricht …", wert: a.fEntwurf, merk: t => a.fEntwurf = t }, async t => { try { await a.netz.freundSenden(pin, t); a.neu("freund"); } catch (x) { a.toast(x.message); f.value = a.fEntwurf = t; } }); i.append(v, e); v.scrollTop = 1e9;
   } },
   mehr: { titel: "Mehr", bau(a, i) {
-    const g = n => () => a.geh(n); i.append(h("div.gitter", null, kachel("👗", "Kleiderschrank", g("schrank")), kachel("⛅", "Wetter", g("wetter")), kachel("🎨", "Bilder malen", g("malen")), kachel("🏆", "Erfolge", g("erfolge")), kachel("🧸", "Spielzeug", g("spielzeug")), kachel("😊", "Lunas Laune", g("laune")), kachel("⚙️", "Einstellungen", g("einstellungen")), kachel("🚪", "Beenden", () => beenden(a))), h("p", { style: "text-align:center;color:var(--leise);font-size:14px;margin-top:20px" }, `Handy-Luna ${a.t.version}`));
+    const g = n => () => a.geh(n); i.append(h("div.gitter", null, kachel("👗", "Kleiderschrank", g("schrank")), kachel("⛅", "Wetter", g("wetter")), kachel("🎨", "Bilder malen", g("malen")), kachel("🏆", "Erfolge", g("erfolge")), kachel("🧸", "Spielzeug", g("spielzeug")), kachel("😊", "Lunas Laune", g("laune")), kachel("⚙️", "Einstellungen", g("einstellungen")), kachel("💌", "Feedback", g("feedback")), kachel("📰", "Update-Info", g("neues")), kachel("🚪", "Beenden", () => beenden(a))), h("p", { style: "text-align:center;color:var(--leise);font-size:14px;margin-top:20px" }, `Handy-Luna ${a.t.version}`));
   } },
+  feedback: feedbackSeite, neues: neuesSeite,
   schrank: { titel: "Kleiderschrank", ob: "mehr", bau(a, i) {
     i.append(h("div.karte", null, h("p", null, `🪙 ${a.d.coins} Mondmünzen. Feiertags-Outfits kosten nichts.`))); const g = h("div.gitter", { style: "grid-template-columns:repeat(auto-fill,minmax(140px,1fr))" });
     for (const n of a.t.outfits) { const zu = !a.darf(n), p = a.preis(n); g.append(h("button.kachel.outfit" + (a.d.outfit === n ? ".an" : ""), { onclick: () => { if (zu) return a.toast(SPERRE.text); if (p) { if (a.d.coins < p) return a.toast(`Dafür brauchst du ${p} Mondmünzen.`); if (!confirm(`„${n}“ für ${p} Mondmünzen kaufen?`)) return; a.d.gekauft.push(n); a.d.coins -= p; a.netz.tat("outfit", n); a.anzeige(); } a.zu(); a.zu(); a.anziehen(n); } }, zu ? h("span", null, "🔒") : h("img", { src: `bilder/outfits/${slug(n)}.webp`, alt: "", loading: "lazy" }), n, zu ? h("small", null, "ab 18") : p ? h("small", { style: "color:var(--gold)" }, `${p} 🪙`) : null)); } i.append(g);
