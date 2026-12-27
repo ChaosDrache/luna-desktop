@@ -6,12 +6,13 @@ import { FEELINGS } from "../logik/luna_feelings.js";
 import { kannSprechen, kannHoeren, hoer, deutsch, sprich, stille } from "./stimme.js";
 import { spielStart } from "./spiele.js";
 import { kiKarte } from "./ki.js";
+import { augeKarte, augeLaden, offenes } from "./auge.js";
 const uhr = ts => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const kachel = (e, t, f, zahl) => h("button.kachel", { onclick: f }, h("span", null, e), t, zahl ? h("em.zahl", null, zahl) : null);
 const zeile = (emo, titel, text, rechts, at) => h((at?.onclick ? "button" : "div") + ".zeile", at, h("span.emo", null, emo), h("div", null, h("b", null, titel), text && h("small", null, text)), rechts);
 const reiter = (l, an, f) => h("div.reiter", null, l.map(([k, n]) => h("button" + (k === an ? ".an" : ""), { onclick: () => f(k) }, n)));
 // ---- Einstellungen wie am PC: über dich, Speicher, Sicherung, Spielstände löschen
-const ICH = [["m", "👦 Männlich"], ["w", "👧 Weiblich"], ["d", "🌈 Divers / keine Angabe"]], KARTEN = { pc: pcKarte, abgleich: abgleichKarte, ki: kiKarte, ich: ichKarte, speicher: speicherKarte, google: googleKarte, loesch: loeschKarte };
+const ICH = [["m", "👦 Männlich"], ["w", "👧 Weiblich"], ["d", "🌈 Divers / keine Angabe"]], KARTEN = { pc: pcKarte, abgleich: abgleichKarte, ki: kiKarte, auge: augeKarte, ich: ichKarte, speicher: speicherKarte, google: googleKarte, loesch: loeschKarte };
 let alterOffen = false, einstStand = "", einstZeit = 0;                    // einstStand: "" = noch nicht gefragt, "lädt", "da", "weg"
 function karteNeu(a, ...k) { if (a.seite !== "einstellungen") return; for (const n of k.length ? k : Object.keys(KARTEN)) { const alt = document.getElementById("k-" + n); if (alt && !(alt.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) alt.replaceWith(KARTEN[n](a)); } }
 async function einstHolen(a) {
@@ -22,7 +23,9 @@ async function einstHolen(a) {
 async function einstTun(a, f, gut) { try { const m = await f(); einstStand = "da"; einstZeit = Date.now(); a.toast(m?.x || gut, true); return true; } catch (x) { a.toast(x.message); return false; } finally { document.activeElement?.blur?.(); karteNeu(a); } }
 /** Verbindung hat sich geändert (PC an oder aus): Anzeige ohne Neuladen anpassen. */
 addEventListener("luna-pc", e => { const a = e.detail, c = document.getElementById("chat-pc"); if (c) c.textContent = chatPc(a); karteNeu(a, "pc", "abgleich"); if (a.seite === "einstellungen" && a.netz.pcDa && einstStand === "weg") einstHolen(a); });
-addEventListener("luna-ki", e => karteNeu(e.detail, "ki"));
+addEventListener("luna-ki", e => { karteNeu(e.detail, "ki", "auge"); const b = document.getElementById("auge-chat"); if (b) b.replaceWith(augeAngebot(e.detail)); });
+/** Im Chat: Bild-KI gleich dort laden, wo man sie braucht. */
+const augeAngebot = a => h("div.karte", { id: "auge-chat" }, a.auge.stand !== "lädt" && h("p", null, "Damit ich Bilder hier am Handy ansehen kann, brauche ich einmal meine Bild-KI. Danach geht es ohne PC und ohne Internet, und deine Bilder bleiben auf dem Handy."), augeLaden(a));
 const chatPc = a => a.ki.bereit && a.netz.lage !== "da" ? "🧠 Luna denkt am Handy" : !a.netz.gekoppelt ? "" : { da: "💻 PC-Luna denkt mit", sucht: "💻 Suche PC …", aus: "💜 Verbunden · PC aus" }[a.netz.lage];
 function pcKarte(a) {
   const n = a.netz, l = n.lage; if (!n.gekoppelt) {
@@ -110,12 +113,15 @@ async function wetterHolen(o) {
 const wetterSatz = (c, mx) => c >= 95 ? "Gewitter! *versteckt sich unter den Flügeln* Heute bleib ich lieber drinnen." : [71, 73, 75, 77, 85, 86].includes(c) ? "Schnee! ❄️ Ich will eine Schneeballschlacht machen!" : c >= 51 ? "Nimm einen Regenschirm mit! ☔ Meine Flügel werden sonst ganz nass." : mx >= 28 ? "Puh, ganz schön heiß! Viel trinken nicht vergessen! 🥤" : mx <= 2 ? "Brrr, eiskalt! Zieh dich warm an – Schal und Mütze! 🧣" : c <= 1 ? "Perfektes Wetter zum Fliegen! *breitet die Flügel aus*" : "Ganz okayes Wetter heute. 🌥️";
 
 let ohr = null, erfolgBereich = null;
-/** Luna Bilder zeigen: ansehen kann sie nur die PC-Luna. */
+/** Luna Bilder zeigen: Das Handy sieht selbst hin. Nur wenn es das (noch) nicht kann, hilft die PC-Luna, falls sie gerade läuft. */
 async function bilderSenden(a, text) {
-  const nein = a.netz.bilderNein; if (nein) return a.toast(nein); if (a.denkt) return a.toast("Luna überlegt noch. Einen Moment!"); const fotos = a.fotos, v = a.d.verlauf; a.fotos = []; a.denkt = "bild"; a.entwurf = "";
+  const selbst = a.auge.bereit, kann = a.auge.nein === "", nein = selbst || kann ? "" : a.netz.bilderNein; if (nein) return a.toast(nein); if (a.denkt) return a.toast("Luna überlegt noch. Einen Moment!"); const fotos = a.fotos, v = a.d.verlauf; a.fotos = []; a.denkt = "bild"; a.entwurf = "";
   const m = { r: "ich", t: text, ts: Date.now(), img: await F.merken(fotos) }; v.push(m); if (v.length > 200) v.splice(0, v.length - 200); a.feel.on_chat(); a.zaehle("chat"); a.save(); a.neu("chat"); let ant, sys;
-  try { ant = await a.netz.chatBilder(text, fotos); a.d.pcAus = 0; }
-  catch (e) { console.warn(e); if (e.frage) { sys = "Dein PC ist gerade aus. Luna schaut sich das Bild an, wenn sie dort in den nächsten 3 Stunden startet."; ant = "*legt das Bild ganz vorsichtig bereit* Das schau ich mir an, sobald ich am PC wach bin! 💜"; } else sys = e.message; }
+  if (selbst) {
+    const r = await a.auge.ansehen(text, fotos.map(f => f.b)); if (r) { ant = r.ant; m.seh = r.seh || "-"; a.zaehle("photo", fotos.length); a.zaehle("photo_multi", fotos.length, "max"); a.zaehle("photo_days", new Date().toLocaleDateString("sv-SE"), "set"); if (/\?/.test(text)) a.zaehle("photo_ask"); } else sys = "Das hat nicht geklappt. Versuch es nochmal oder starte Luna neu.";
+  } else if (kann && (a.netz.lage !== "da" || a.netz.bilderNein)) m.offen = 1; // der Chat bietet die Bild-KI zum Laden an
+  else try { ant = await a.netz.chatBilder(text, fotos); a.d.pcAus = 0; m.seh = "-"; }
+  catch (e) { console.warn(e); if (kann) { m.offen = 1; if (e.frage) a.d.selbst = [...a.d.selbst ?? [], e.frage].slice(-20); } else if (e.frage) { sys = "Dein PC ist gerade aus. Luna schaut sich das Bild an, wenn sie dort in den nächsten 3 Stunden startet."; ant = "*legt das Bild ganz vorsichtig bereit* Das schau ich mir an, sobald ich am PC wach bin! 💜"; } else sys = e.message; }
   a.denkt = false; if (sys) v.push({ r: "sys", t: sys, ts: Date.now() }); if (ant) v.push({ r: "luna", t: ant, ts: Date.now() }); a.save(); a.neu("chat"); if (!ant) return; if (a.seite !== "chat") a.sagen(ant); else if (a.d.opt.stimme) sprich(a, ant);
 }
 async function chatSenden(a, text, gesprochen) {
@@ -132,10 +138,11 @@ function eingabe(at, senden, extra) {
 
 export const seiten = {
   chat: { titel: "Chat mit Luna", bau(a, i) {
-    i.className = "chat"; if (a.netz.lage !== "da") a.ki.vorbereiten(); $("#kopf-extra").append(h("small", { id: "chat-pc", style: "color:var(--leise)" }, chatPc(a)));
+    i.className = "chat"; if (a.fotos?.length) a.auge.vorbereiten(); else if (a.netz.lage !== "da" && a.denkt !== "bild") a.ki.vorbereiten(); $("#kopf-extra").append(h("small", { id: "chat-pc", style: "color:var(--leise)" }, chatPc(a)));
     const v = h("div.verlauf"), l = a.d.verlauf; if (!l.length) v.append(h("div.msg.sys", null, a.netz.gekoppelt ? "Schreib Luna etwas! Deine PC-Luna denkt mit." : "Schreib Luna etwas! Für kluge Antworten lade in den Einstellungen die „KI auf dem Handy“ oder verbinde deine PC-Luna."));
-    for (const m of l) v.append(h("div.msg" + (m.r === "ich" ? ".ich" : m.r === "sys" ? ".sys" : ""), null, m.img?.length ? F.zeigen(m.img) : null, geste(m.t), m.r !== "sys" && h("small", null, uhr(m.ts)))); if (a.denkt) v.append(h("div.msg", null, h("i", null, a.denkt === "bild" ? "Luna schaut genau hin … das kann ein paar Minuten dauern." : "Luna überlegt …")));
-    const alt = document.activeElement?.closest?.(".eingabe"), [e, f] = eingabe({ max: 1000, text: a.fotos?.length ? "Frag etwas dazu …" : "Schreib Luna …", wert: a.entwurf, merk: t => a.entwurf = t, leer: () => a.fotos?.length }, t => { stille(); if (a.fotos?.length) { a.entwurf = t; bilderSenden(a, t); a.neu("chat"); return; } a.entwurf = ""; chatSenden(a, t); }, feld => [h("button.rund", { "aria-label": "Bild schicken", onclick: () => { const n = a.netz.bilderNein; if (n) a.toast(n); else if ((a.fotos?.length ?? 0) >= F.MAX) a.toast(`Höchstens ${F.MAX} Bilder auf einmal.`); else F.aussuchen(a); } }, "🖼️"), kannHoeren() && h("button.rund" + (ohr ? ".an" : ""), { "aria-label": "Sprechen", onclick: ev => { if (ohr) { ohr.stop(); return; } stille(); const b = ev.currentTarget; b.classList.add("an"); ohr = hoer((t, warum) => { ohr = null; b.classList.remove("an"); feld.value = a.entwurf ?? ""; if (warum) a.toast(warum); else if (t) chatSenden(a, t, true); }, t => feld.value = t); } }, "🎙")]);
+    for (const m of l) v.append(h("div.msg" + (m.r === "ich" ? ".ich" : m.r === "sys" ? ".sys" : ""), null, m.img?.length ? F.zeigen(m.img) : null, geste(m.t), m.r !== "sys" && h("small", null, uhr(m.ts)))); if (a.denkt) v.append(h("div.msg", null, h("i", null, a.denkt === "bild" ? a.auge.bereit ? "Luna schaut genau hin …" : "Luna schaut genau hin … das kann ein paar Minuten dauern." : "Luna überlegt …")));
+    if (!a.denkt && a.auge.nein === "" && !a.auge.bereit && offenes(a)) v.append(augeAngebot(a));
+    const alt = document.activeElement?.closest?.(".eingabe"), [e, f] = eingabe({ max: 1000, text: a.fotos?.length ? "Frag etwas dazu …" : "Schreib Luna …", wert: a.entwurf, merk: t => a.entwurf = t, leer: () => a.fotos?.length }, t => { stille(); if (a.fotos?.length) { a.entwurf = t; bilderSenden(a, t); a.neu("chat"); return; } a.entwurf = ""; chatSenden(a, t); }, feld => [h("button.rund", { "aria-label": "Bild schicken", onclick: () => { const n = a.auge.bereit || a.auge.nein === "" ? "" : a.netz.bilderNein; if (n) a.toast(n); else if ((a.fotos?.length ?? 0) >= F.MAX) a.toast(`Höchstens ${F.MAX} Bilder auf einmal.`); else F.aussuchen(a); } }, "🖼️"), kannHoeren() && h("button.rund" + (ohr ? ".an" : ""), { "aria-label": "Sprechen", onclick: ev => { if (ohr) { ohr.stop(); return; } stille(); const b = ev.currentTarget; b.classList.add("an"); ohr = hoer((t, warum) => { ohr = null; b.classList.remove("an"); feld.value = a.entwurf ?? ""; if (warum) a.toast(warum); else if (t) chatSenden(a, t, true); }, t => feld.value = t); } }, "🎙")]);
     i.append(v, F.ablage(a) ?? "", e); v.scrollTop = 1e9; const auf = Date.now(); v.addEventListener("load", () => { if (Date.now() - auf < 3000) v.scrollTop = 1e9; }, true); if (a.offenerChat || alt) f.focus({ preventScroll: true }); a.offenerChat = true;
   } },
   laden: { titel: "Füttern & Laden", bau(a, i) {
@@ -205,7 +212,7 @@ export const seiten = {
   } },
   einstellungen: { titel: "Einstellungen", ob: "mehr", bau(a, i) {
     const o = a.d.opt, set = k => v => { o[k] = v; a.save(); if (!v && k === "stimme") stille(); };
-    i.append(pcKarte(a), kiKarte(a), abgleichKarte(a));
+    i.append(pcKarte(a), kiKarte(a), augeKarte(a), abgleichKarte(a));
     i.append(ichKarte(a), glockeKarte(a));
     const w = h("select.feld", { onchange: e => { o.stimmeId = e.target.value; a.save(); sprich(a, "Hallo! So klinge ich jetzt."); } }, h("option", { value: "" }, "Automatisch"), deutsch().map(s => h("option", { value: s.voiceURI, selected: s.voiceURI === o.stimmeId }, s.name)));
     i.append(h("div.karte", null, h("h2", null, "🔊 Stimme und Ton"), kannSprechen() ? [schalter("Stimme", "Luna spricht mit der deutschen Stimme deines Handys", o.stimme, set("stimme")), schalter("Musik leiser beim Sprechen", "Bei Musik aus anderen Apps entscheidet dein Handy mit", o.leiser, set("leiser")), h("p", { style: "margin-top:10px" }, "Welche Stimme?"), w] : h("p", null, "Dein Browser kann leider nicht sprechen."), schalter("Musik und Töne in den Spielen", null, o.musik, set("musik"))));

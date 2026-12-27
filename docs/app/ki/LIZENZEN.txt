@@ -1,0 +1,4 @@
+﻿Bild-KI der Handy-Luna
+transformers.js                     @huggingface/transformers 4.3.2, Hugging Face, Apache-2.0 (nur zwei Import-Pfade angepasst)
+ort.js, ort-lauf.js, ort.wasm       onnxruntime-web 1.31.0-dev.20260914, Microsoft, MIT
+Modell (lädt das Handy selbst)      LFM2.5-VL-450M, Liquid AI, LFM Open License v1.0, huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX

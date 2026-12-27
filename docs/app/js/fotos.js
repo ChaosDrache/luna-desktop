@@ -18,7 +18,7 @@ export function aussuchen(a) {
 export async function dazu(a, dateien) {
   const l = a.fotos ??= [], frei = MAX - l.length; if (dateien.length > frei) a.toast(`Höchstens ${MAX} Bilder auf einmal.`);
   for (const d of dateien.slice(0, Math.max(0, frei))) try { const b = await klein(d); if (l.length < MAX) l.push({ b, url: URL.createObjectURL(b) }); } catch (e) { a.toast(e.message); }
-  a.neu("chat");
+  a.auge.vorbereiten(); a.neu("chat");
 }
 /** Vorschau über dem Eingabefeld. */
 export const ablage = a => a.fotos?.length ? h("div.ablage", null, a.fotos.map((f, i) => h("div", null, h("img", { src: f.url, alt: `Bild ${i + 1}` }), h("button", { "aria-label": "Bild entfernen", onclick: () => { URL.revokeObjectURL(f.url); a.fotos.splice(i, 1); a.neu("chat"); } }, "✕")))) : null;
@@ -26,6 +26,8 @@ export const ablage = a => a.fotos?.length ? h("div.ablage", null, a.fotos.map((
 export async function merken(fotos) {
   const ids = []; for (const f of fotos) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); urls.set(id, f.url); ids.push(id); try { await (await caches.open(LAGER)).put(key(id), new Response(f.b, { headers: { "Content-Type": "image/jpeg" } })); } catch (e) { console.warn(e); } } return ids;
 }
+/** Gemerkte Bilder wieder holen, damit Luna sie sich ansehen kann. */
+export async function holen(ids) { const c = await caches.open(LAGER), l = []; for (const id of ids) { const r = await c.match(key(id)); if (r) l.push(await r.blob()); } return l; }
 export function zeigen(ids) {
   return h("div.fotos", null, ids.map(id => {
     const i = h("img", { alt: "Dein Bild", onclick: () => i.src && gross(i.src) }); const da = urls.get(id); if (da) i.src = da;

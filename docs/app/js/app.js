@@ -7,6 +7,7 @@ import { Figur, Bewegung } from "./figur.js";
 import { seiten } from "./seiten.js";
 import { Netz } from "./netz.js";
 import { KI } from "./ki.js";
+import { Auge } from "./auge.js";
 import { sprich, stille } from "./stimme.js";
 import { aufraeumen } from "./fotos.js";
 
@@ -42,7 +43,7 @@ class App {
     const txt = t => { $("#lade-text").textContent = t; }, bar = k => { $("#lade-balken").style.width = k * 100 + "%"; };
     $("#lade-bild").src = `bilder/outfits/${slug(this.d.outfit)}.webp`;
     if (!window.isSecureContext) { txt("Luna braucht eine sichere Adresse (https)."); return; }
-    this.t = await (await fetch("daten.json")).json(); bar(.1); this.netz = new Netz(this); this.ki = new KI(this);
+    this.t = await (await fetch("daten.json")).json(); bar(.1); this.netz = new Netz(this); this.ki = new KI(this); this.auge = new Auge(this);
     if (!this.darf(this.d.outfit)) this.d.outfit = "Bluse und Rock";
     try {
       this.fig = new Figur($("#luna")); this.fig.area = [.2, .87]; await this.fig.init("modelle/"); bar(.2);
