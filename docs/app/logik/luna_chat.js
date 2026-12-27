@@ -1,7 +1,7 @@
 // Freunde-Chat: gleiche Verschlüsselung und gleiches Postfach (ntfy.sh) wie luna_chat.py am PC
 import { sha256, hex, b64, unb64 } from "./py.js";
 // PC_SERVER: Strecke Handy <-> PC (ntfy.sh nimmt keine Nachrichten von fremden Web-Apps an). Auf ntfy.sh wird nur gelesen.
-export const SERVER = "https://ntfy.sh", PC_SERVER = "https://ntfy.adminforge.de", MAX_TEXT = 1000, ONLINE_FOR = 20 * 60, HEARTBEAT = 15 * 60, MAX_BODY = 3900;
+export const SERVER = "https://ntfy.sh", PC_SERVER = "https://ntfy.adminforge.de", MAX_TEXT = 1000, WECKER = "https://luna-klingel.iljagaag99.workers.dev", ONLINE_FOR = 20 * 60, HEARTBEAT = 15 * 60, MAX_BODY = 3900;
 const ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", enc = new TextEncoder(), dec = new TextDecoder();
 export const now = () => Date.now() / 1000;
 

@@ -3,18 +3,19 @@ import * as C from "../logik/luna_chat.js";
 import { fromJS, toJS } from "../logik/py.js";
 import { wahl } from "./app.js";
 import { Drive } from "./drive.js";
+import { Klingel } from "./klingel.js";
 const jetzt = () => Math.floor(Date.now() / 1000), TEIL = 2300, SPIELE = ["farm", "cafe"];
 const nid = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, "0")).join("");
 
 export class Netz {
   constructor(app) {
     this.a = app; const d = app.d; this.warte = {}; this.teile = {}; this.neu = []; this.seen = new Set(d.gesehenIds ?? []); this.pc = d.pc ?? null; this.pcZeit = 0;
-    d.fchat ??= { pin: C.new_pin(), since: jetzt(), friends: {}, requests: {}, msgs: {}, unread: {}, presence: {}, blocked: [] }; this.taten = d.taten ?? []; this.pause429 = 0; this.drive = new Drive(this);
+    d.fchat ??= { pin: C.new_pin(), since: jetzt(), friends: {}, requests: {}, msgs: {}, unread: {}, presence: {}, blocked: [] }; this.taten = d.taten ?? []; this.pause429 = 0; this.drive = new Drive(this); this.klingel = new Klingel(app);
   }
   get gekoppelt() { return !!this.pc; }
   get pcDa() { return !!this.pc && Date.now() - this.pcZeit < 20 * 60e3; }
   get st() { return this.a.d.fchat; }
-  async start() { this.weiter(); setInterval(() => this.puls(), 60e3); }
+  async start() { this.weiter(); setInterval(() => this.puls(), 60e3); setTimeout(() => this.klingel.start(), 6000); }
   pause() { this.lauf = null; for (const e of this.es ?? []) e.close(); this.es = []; }
   async weiter() { await this.verbinden(); this.rufen(); this.freundeSehen(); }
   /** PC-Luna suchen. Antwortet sie nicht, bleibt das Handy gekoppelt; sie meldet sich selbst, sobald sie wieder läuft. */
@@ -59,29 +60,19 @@ export class Netz {
     catch (e) { this.pc = this.a.d.pc = alt; this.a.d.fchat = altPin; this.verbinden(); throw e; }
   }
   // ---------------------------------------------------------------- Benachrichtigungen (Web Push), wenn Luna zu ist
-  /** "ok", "aus", "pc" (nicht gekoppelt), "app" (iPhone: erst installieren), "nein" (geht nicht), "gesperrt" */
+  /** "ok", "aus", "app" (iPhone: erst installieren), "nein" (geht nicht), "gesperrt" */
   get glocke() {
-    if (!this.pc) return "pc"; if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? (this.a.alsApp() ? "nein" : "app") : "nein";
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? (this.a.alsApp() ? "nein" : "app") : "nein";
     return Notification.permission === "denied" ? "gesperrt" : this.a.d.glockeAn && Notification.permission === "granted" ? "ok" : "aus";
   }
   get glockeOpt() { return this.a.d.glockeOpt ??= { freunde: true, text: true, luna: true, farm: true }; }
-  async glockeAnmelden(test) {
-    if (await Notification.requestPermission() !== "granted") throw new Error("Du hast Benachrichtigungen nicht erlaubt.");
-    if (!this.vapid) { await this.frage({ t: "hallo" }, 15); if (!this.vapid) throw new Error("Deine PC-Luna ist zu alt. Starte sie neu, damit sie sich aktualisiert."); }
-    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, n) => setTimeout(() => n(new Error("Luna ist noch nicht fertig geladen. Schließ die App und versuch's nochmal.")), 12e3))]), key = C.unb64url(this.vapid); let s = await reg.pushManager.getSubscription();
-    if (s && (!s.options.applicationServerKey || C.b64url(new Uint8Array(s.options.applicationServerKey)) !== this.vapid)) { await s.unsubscribe(); s = null; }
-    if (!s) try { s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); } catch (e) { console.warn(e); throw new Error("Dein Browser konnte sich nicht für Benachrichtigungen anmelden."); }
-    const j = s.toJSON(); await this.frage({ t: "melden", abo: { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth }, opt: this.glockeOpt, test: test ? 1 : 0 }, 20); this.a.d.glockeAn = true; this.a.save();
-  }
-  async glockeAbmelden(still) {
-    this.a.d.glockeAn = false; this.a.save(); if (!still) this.anPc({ t: "meldenaus" }).catch(() => { });
-    try { const r = await navigator.serviceWorker?.getRegistration(); await (await r?.pushManager?.getSubscription())?.unsubscribe(); } catch (e) { console.warn(e); }
-  }
-  /** Kennt der PC dieses Handy noch? Sonst leise neu anmelden (höchstens einmal pro Start). */
-  glockePruefen(m) { if (m.vapid) this.vapid = m.vapid; if (m.glocke && this.glocke === "ok" && !m.glocke.includes(this.a.d.geraet) && !this.glockeLief) { this.glockeLief = true; this.glockeAnmelden().catch(console.warn); } }
-  /** App geht zu: ab jetzt darf der PC klingeln. */
-  weg() { if (this.pc && this.a.d.glockeAn) this.anPc({ t: "weg" }).catch(() => { }); }
-  trennen() { this.glockeAbmelden(true); this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; delete d.pcEinst; d.voll = false; this.drive.ausschalten(true); delete d.pakete; delete d.gabgabe; delete d.spielPc; delete d.pcTs; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; delete d.post; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
+  async glockeAnmelden(test) { await this.klingel.anmelden(test); if (this.pc) this.anPc({ t: "meldenaus" }).catch(() => { }); }
+  async glockeAbmelden() { await this.klingel.abmelden(); if (this.pc) this.anPc({ t: "meldenaus" }).catch(() => { }); }
+  /** Der PC klingelt nicht mehr selbst: alte Anmeldung dort löschen, sobald die Klingel im Internet läuft. */
+  glockePruefen(m) { if (m.glocke?.includes(this.a.d.geraet) && this.a.d.wecker?.ok && !this.glockeLief) { this.glockeLief = true; this.anPc({ t: "meldenaus" }).catch(() => { }); } }
+  /** App geht zu: Zettel für die Klingel abgeben, der PC darf ab jetzt auch klingeln. */
+  weg() { this.klingel.zettel().catch(console.warn); if (this.pc && this.a.d.glockeAn) this.anPc({ t: "weg" }).catch(() => { }); }
+  trennen() { this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; delete d.pcEinst; d.voll = false; this.drive.ausschalten(true); delete d.pakete; delete d.gabgabe; delete d.spielPc; delete d.pcTs; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; delete d.post; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
   /** Kleinigkeiten (Streicheln, Füttern, Münzen) sammeln und gebündelt an den PC schicken. */
   tat(art, n = 1) {
     if (!this.pc) return; const l = this.taten.find(t => t[0] === art && typeof n === "number"); if (l) l[1] += n; else this.taten.push([art, n]); this.a.d.taten = this.taten; clearTimeout(this.tz); this.tz = setTimeout(() => this.tatenSenden(), 45e3); // wenige, gebündelte Nachrichten (der Server ist kostenlos und für alle da)

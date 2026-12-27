@@ -61,7 +61,7 @@ class App {
   }
   /** Benachrichtigung angetippt: gleich an die richtige Stelle. */
   auf(ziel) {
-    this.netz.tat("klick"); if (this.buehne) return; const [s, pin] = ziel.split(":"), p = pin && C.norm_pin(pin);
+    this.netz.tat("klick"); this.zaehle("push_tap"); if (this.buehne) return; const [s, pin] = ziel.split(":"), p = pin && C.norm_pin(pin);
     if (s === "freund" && p && (this.netz.st.friends[p] || this.netz.st.msgs[p])) this.geh("freund", p); else if (s === "freund") this.geh("freunde"); else if (s === "farm") this.geh("spiele"); else if (["chat", "laden"].includes(s)) this.geh(s); else if (this.seite) this.zu();
   }
   alsApp() { return matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || !!navigator.standalone; }
