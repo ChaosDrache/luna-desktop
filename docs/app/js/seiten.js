@@ -154,9 +154,9 @@ export const seiten = {
     }
   } },
   spielzeug: { titel: "Spielzeug-Laden", ob: "laden", bau(a, i) {
-    const d = a.d; i.append(h("div.karte", null, h("h2", null, `🪙 ${d.coins} Mondmünzen`), h("p", null, "Mit eigenem Spielzeug wird Luna nicht einsam, wenn du weg bist."))); for (const [id, n, e, preis, text, plus, saetze] of a.t.toys) {
-      const hat = d.toys[id]; i.append(zeile(e, n, text, hat ? h("button.knopf.rosa", { onclick: () => { if (Date.now() - (a.gespielt ?? 0) < 20e3) return a.toast("Luna muss kurz verschnaufen."); a.gespielt = Date.now(); a.gutes(plus); a.netz.tat("spiel", id); a.zu(); a.zu(); a.s.hop = true; a.stimmung("happy", 7); a.funken(e, innerWidth / 2, innerHeight * .55, 6); a.sagen(wahl(saetze)); setTimeout(() => a.s.hop = false, 3000); } }, "Spielen")
-        : h("button.knopf.gold", { disabled: d.coins < preis, onclick: () => { d.toys[id] = 1; d.coins -= preis; a.netz.tat("spielzeug", id); a.save(); a.anzeige(); a.toast(`${e} ${n} gehört jetzt Luna!`, true); a.neu(); } }, `${preis} 🪙`)));
+    const d = a.d; i.append(h("div.karte", null, h("h2", null, `🪙 ${d.coins} Mondmünzen`), h("p", null, "Mit eigenem Spielzeug wird Luna nicht einsam, wenn du weg bist. Verkaufen bringt die Hälfte vom Kaufpreis zurück."))); for (const [id, n, e, preis, text, plus, saetze] of a.t.toys) {
+      const hat = d.toys[id]; i.append(zeile(e, n, text, hat ? h("div", { style: "flex:none;display:flex;flex-direction:column;gap:6px" }, h("button.knopf.rosa", { onclick: () => { if (Date.now() - (a.gespielt ?? 0) < 20e3) return a.toast("Luna muss kurz verschnaufen."); a.gespielt = Date.now(); a.gutes(plus); a.netz.tat("spiel", id); a.zu(); a.zu(); a.s.hop = true; a.stimmung("happy", 7); a.funken(e, innerWidth / 2, innerHeight * .55, 6); a.sagen(wahl(saetze)); setTimeout(() => a.s.hop = false, 3000); } }, "Spielen"), h("button.knopf.leise", { style: "font-size:13px;padding:7px 10px", ariaLabel: `${n} verkaufen`, onclick: () => spielzeugWeg(a, id, n, e, preis) }, `Verkaufen +${preis >> 1} 🪙`))
+        : h("button.knopf.gold", { disabled: d.coins < preis, onclick: () => { d.toys[id] = 1; d.coins -= preis; if (d.ach.sets.toy_sold_set?.includes(id)) a.zaehle("toy_rebuy"); a.netz.tat("spielzeug", id); a.save(); a.anzeige(); a.toast(`${e} ${n} gehört jetzt Luna!`, true); a.neu(); } }, `${preis} 🪙`)));
     }
   } },
   laune: { titel: "Lunas Laune", bau(a, i) {
@@ -226,6 +226,12 @@ export const seiten = {
 };
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); if (window.luna) { window.luna.instFrage = e; window.luna.neu("installieren"); } });
 
+/** Verkaufen: die Hälfte zurück (wie luna_toys.sell_price am PC). */
+function spielzeugWeg(a, id, n, e, preis) {
+  const d = a.d, z = preis >> 1; if (!d.toys[id] || !confirm(`${n} für ${z} Mondmünzen verkaufen?\n\nGekauft hast du es für ${preis}.`)) return;
+  delete d.toys[id]; d.coins += z; a.netz.tat("spielzeugweg", id); a.zaehle("toy_sold"); a.zaehle("toy_sold_coins", z); a.zaehle("toy_sold_set", id, "set"); if (z >= 30) a.zaehle("toy_sold_big"); if (!Object.keys(d.toys).length) a.zaehle("toy_sold_all");
+  a.save(); a.anzeige(); a.toast(`${e} ${n} ist verkauft: +${z} 🪙`, true); a.neu();
+}
 function beenden(a) {
   a.save(); a.netz.tatenSenden(); a.zu(); a.sagen(wahl(["Bis bald! *winkt mit dem Schweif* 🌙", "Tschüss! Ich halte hier die Stellung. 💜", "Schlaf gut – oder bis später! *gähnt*"])); a.s.wave = true;
   setTimeout(() => { a.s.wave = false; a.s.sleeping = true; stille(); a.netz.pause(); const s = $("#laden-schirm"); s.hidden = false; $("#lade-text").textContent = "Luna schläft jetzt. Du kannst die App schließen."; $("#lade-balken").style.width = 0; requestAnimationFrame(() => s.classList.remove("weg")); s.onclick = () => location.reload(); s.append($("#wecken") ?? h("p", { id: "wecken", style: "color:var(--leise)" }, "Antippen weckt sie wieder auf.")); window.close(); }, 2600);
