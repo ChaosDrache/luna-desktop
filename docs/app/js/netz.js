@@ -4,6 +4,7 @@ import { fromJS, toJS } from "../logik/py.js";
 import { wahl } from "./app.js";
 import { Drive } from "./drive.js";
 import { Klingel } from "./klingel.js";
+import { klingelton } from "./stimme.js";
 const jetzt = () => Math.floor(Date.now() / 1000), TEIL = 2300, SPIELE = ["farm", "cafe"];
 const nid = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, "0")).join("");
 
@@ -157,7 +158,7 @@ export class Netz {
   freundSchreibt(m) {
     const st = this.st, von = C.norm_pin(m.from); if (von === st.pin || st.blocked?.includes(von)) return; let text = String(m.text).slice(0, C.MAX_TEXT); if (m.gift || m.invite) text += this.pc ? "\n(Das wartet an deinem PC auf dich.)" : "\n(Das geht nur mit der PC-Luna.)";
     this.merken(von, false, text, m.ts); const kennt = st.friends[von]; if (!kennt) st.requests[von] = String(m.name ?? "Unbekannt").slice(0, 40); if (!(this.a.seite === "freund" && this.a.arg === von)) st.unread[von] = (st.unread[von] ?? 0) + 1;
-    const n = kennt ?? st.requests[von]; this.a.gutes({ naehe: 2 }); if (this.a.seite || this.a.buehne) { if (!(this.a.seite === "freund" && this.a.arg === von)) this.a.toast(`📨 ${n}: ${text.slice(0, 80)}`); } else this.a.sagen(`*bringt dir einen Brief* 📨 ${n} schreibt: „${text.slice(0, 80)}“`);
+    const n = kennt ?? st.requests[von]; this.a.gutes({ naehe: 2 }); if (!document.hidden && (this.a.d.opt.tonOffen ?? true) && Date.now() - (this.tonZeit ?? 0) > 5000 && navigator.userActivation?.hasBeenActive !== false) { this.tonZeit = Date.now(); klingelton(this.a.d.opt.ton ?? "luna-hallo").catch(console.warn); } if (this.a.seite || this.a.buehne) { if (!(this.a.seite === "freund" && this.a.arg === von)) this.a.toast(`📨 ${n}: ${text.slice(0, 80)}`); } else this.a.sagen(`*bringt dir einen Brief* 📨 ${n} schreibt: „${text.slice(0, 80)}“`);
     this.a.anzeige(); this.a.neu("freunde"); if (this.a.seite === "freund" && this.a.arg === von) this.a.neu("freund"); this.a.save();
   }
   merken(pin, me, text, ts) { const l = this.st.msgs[pin] ??= []; l.push({ me, text, ts: ts ?? jetzt() }); if (l.length > 200) l.splice(0, l.length - 200); }

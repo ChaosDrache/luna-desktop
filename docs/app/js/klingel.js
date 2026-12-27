@@ -56,14 +56,23 @@ export class Klingel {
   /** Zettel abgeben. Läuft beim Start und immer, wenn die App zugeht. */
   async zettel(test) {
     const w = this.a.d.wecker; if (!w || !this.an) return; const o = this.a.netz.glockeOpt, st = this.a.netz.st, pc = this.a.netz.pc, zu = m => verschluesseln(m, w.abo.p, w.abo.a), l = this.zeiten(), ringe = [];
-    if (test) l.push({ ts: jetzt(), g: "test", m: { t: "Luna 💜", x: "*winkt* Hallo! So melde ich mich ab jetzt bei dir, auch wenn dein PC aus ist. 🔔", u: "", g: "test" } });
+    if (test) l.push({ ts: jetzt() + 10, g: "test", m: { t: "Luna 💜", x: "*winkt* Hallo! So melde ich mich ab jetzt bei dir, auch wenn dein PC aus ist. 🔔", u: "", g: "test" } });
     if (o.freunde) {
       const tags = {}; for (const [pin, name] of Object.entries(st.friends).slice(0, 60)) if (!st.blocked?.includes(pin)) tags[await C.sub(st.pin, "klingel-von:" + pin)] = o.text ? { x: 1 } : { b: await zu({ t: "📨 " + String(name).slice(0, 40), x: "Tippe hier, um die Nachricht zu lesen.", u: "freund:" + pin, g: "f" + pin.slice(-4) }) };
       for (const pin of (st.blocked ?? []).slice(-60)) tags[await C.sub(st.pin, "klingel-von:" + pin)] = { stumm: 1 };
       ringe.push({ r: await C.sub(st.pin, "klingel"), tags, sonst: await zu({ t: "📨 Neue Nachricht", x: "Jemand hat dir geschrieben.", u: "freund", g: "freunde" }) });
     }
     if (pc) ringe.push({ r: await C.sub(pc.code, "klingel"), tags: { ...(o.luna ? { "pc-luna": { x: 1 } } : {}), ...(o.farm ? { "pc-farm": { x: 1 } } : {}) } });
-    const plan = await Promise.all(l.map(async p => ({ ts: p.ts, g: p.g, b: await zu(p.m) }))); this.zaehlen((await this.ruf("/plan", { s: w.s, abo: w.abo, plan, ringe })).war ?? {});
+    const plan = await Promise.all(l.map(async p => ({ ts: p.ts, g: p.g, b: await zu(p.m) }))); const r = await this.ruf("/plan", { s: w.s, abo: w.abo, plan, ringe }); if (test) w.test = jetzt(); if (r.letzt) w.letzt = r.letzt; this.zaehlen(r.war ?? {});
+  }
+  /** Wo hängt es? Satz zum letzten Test für die Einstellungen ("" = nichts zu sagen). */
+  async befund() {
+    const w = this.a.d.wecker; if (!w?.test) return ""; if (jetzt() - w.test < 20) return "⏳ Der Test klingelt gleich. Mach jetzt den Bildschirm aus.";
+    try { await this.zettel(); } catch (e) { return "❌ " + e.message; }
+    let da = null; try { da = await (await (await caches.open("klingel")).match("letzte"))?.json(); } catch { /* nie angekommen */ } const l = w.letzt, um = new Date(w.test * 1000).toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" });
+    if (da?.ts >= w.test) return `✅ Der Test von ${um} Uhr ist auf deinem Handy angekommen. Hast du nichts gesehen, erlaube in den Einstellungen deines Handys Benachrichtigungen für Luna und für deinen Browser und schalte „Nicht stören“ aus.`;
+    if (!(l?.ts >= w.test)) return `❌ Der Test von ${um} Uhr ist nicht losgeschickt worden. Schalte die Benachrichtigungen aus und wieder ein.`;
+    return l.st >= 200 && l.st < 300 ? `⚠️ Der Test von ${um} Uhr ist unterwegs, aber noch nicht angekommen. Schalte den Stromsparmodus aus und erlaube Luna und deinem Browser den Akku im Hintergrund.` : `❌ Der Push-Dienst hat den Test von ${um} Uhr abgelehnt (Fehler ${l.st}). Schalte die Benachrichtigungen aus und wieder ein.`;
   }
   /** Der Server zählt mit, was er zugestellt hat (für die Erfolge). */
   zaehlen(war) {

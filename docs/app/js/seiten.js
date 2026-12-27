@@ -3,7 +3,7 @@ import * as F from "./fotos.js";
 import { $, h, geste, wahl, slug, SPERRE } from "./app.js";
 import * as C from "../logik/luna_chat.js";
 import { FEELINGS } from "../logik/luna_feelings.js";
-import { kannSprechen, kannHoeren, hoer, deutsch, sprich, stille } from "./stimme.js";
+import { kannSprechen, kannHoeren, hoer, deutsch, sprich, stille, TOENE, klingelton } from "./stimme.js";
 import { spielStart } from "./spiele.js";
 import { kiKarte } from "./ki.js";
 import { augeKarte, augeLaden, offenes } from "./auge.js";
@@ -78,6 +78,22 @@ function loeschKarte(a) {
     h("div.wahl", null, p ? [knopf("cafe", "Drachen-Café", true), knopf("jump", "Mondsprung (PC)", true), knopf("farm", "Drachenfarm", true), knopf("realm", "Drachenreiche (PC)", true)].concat(knopf2()) : [knopf("cafe", "Drachen-Café"), knopf("farm", "Drachenfarm"), knopf2()]));
   function knopf2() { return knopf("realm", p ? "Drachenreich (Handy)" : "Drachenreich"); }
 }
+/** Lunas eigener Klingelton. Web-Apps dürfen den Ton nicht selbst festlegen: Android übernimmt ihn, wenn man die Datei einmal einstellt. */
+function tonKarte(a) {
+  const o = a.d.opt, apfel = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1), id = o.ton ?? "luna-hallo", li = (n, t) => h("p", { style: "margin:6px 0" }, h("b", null, n + ". "), t);
+  const wahlen = h("select.feld", { ariaLabel: "Klingelton", onchange: e => { o.ton = e.target.value; a.save(); klingelton(o.ton).catch(console.warn); a.neu("einstellungen"); } }, TOENE.map(([k, n]) => h("option", { value: k, selected: k === id }, n)));
+  return h("div.karte", { id: "klingelton" }, h("h2", null, "🎵 Lunas Klingelton"), h("p", null, "Damit du sofort hörst, dass es Luna ist und kein anderes Spiel."), wahlen,
+    h("div.knoepfe", { style: "margin-top:10px" }, h("button.knopf.rosa", { onclick: () => klingelton(id).catch(() => a.toast("Der Ton konnte nicht geladen werden. Hast du Internet?")) }, "▶ Anhören"), !apfel && h("a.knopf.leise", { href: `toene/${id}.mp3`, download: id + ".mp3", style: "text-decoration:none", onclick: () => a.toast("Der Ton liegt gleich in deinen Downloads.") }, "⬇ Speichern")),
+    schalter("Auch in der offenen App", "Luna ruft, wenn ein Freund dir schreibt", o.tonOffen ?? true, v => { o.tonOffen = v; a.save(); }),
+    apfel ? h("p", { style: "margin-top:12px" }, "Beim iPhone klingeln Benachrichtigungen von Web-Apps immer mit dem normalen Ton, das lässt Apple nicht ändern. Lunas Ton hörst du dort nur in der offenen App.")
+      : h("details", { style: "margin-top:12px" }, h("summary", null, "So klingelt es auch bei geschlossener App"), li(1, "Tippe auf „Speichern“."), li(2, "Schalte oben die Benachrichtigungen ein und tippe auf „Test schicken“."), li(3, "Halte Lunas Benachrichtigung gedrückt und tippe auf „Einstellungen“ oder das Zahnrad."), li(4, "Tippe auf „Ton“ und wähle die gespeicherte Datei, je nach Handy über „+“ oder „Eigene Töne“."),
+        h("p", { style: "margin-top:8px" }, "Fehlt die Datei in der Liste, verschieb sie mit deiner Dateien-App in den Ordner „Notifications“. Installiere Luna vorher als App, sonst gilt der Ton für alle Seiten im Browser.")));
+}
+/** Ergebnis des letzten Tests; schaut nach, sobald man wieder in die App kommt. */
+function befund(n) {
+  const p = h("p", { style: "margin-top:12px" }), los = async () => { if (!p.isConnected) return document.removeEventListener("visibilitychange", los); if (document.hidden) return; p.textContent = await n.klingel.befund(); if (p.textContent.startsWith("⏳")) setTimeout(los, 6000); };
+  document.addEventListener("visibilitychange", los); setTimeout(los, 50); return p;
+}
 /** Einstellungen: Benachrichtigungen, wenn die App zu oder der Bildschirm aus ist. */
 function glockeKarte(a) {
   const n = a.netz, st = n.glocke, o = n.glockeOpt, tun = async (b, f, gut) => { b.disabled = true; try { await f(); if (gut) a.toast(gut, true); } catch (x) { a.toast(x.message); } a.neu("einstellungen"); };
@@ -86,9 +102,9 @@ function glockeKarte(a) {
     st === "app" ? h("p", null, "Beim iPhone klappt das nur mit der installierten App (ab iOS 16.4): In Safari auf „Teilen“, dann „Zum Home-Bildschirm“. Öffne Luna danach über das neue Symbol.")
     : st === "nein" ? h("p", null, "Dein Browser kann leider keine Benachrichtigungen empfangen.")
     : st === "gesperrt" ? h("p", null, "Benachrichtigungen sind für Luna gesperrt. Erlaube sie in den Einstellungen deines Handys bei der App „Luna“ (oder in deinem Browser bei den Website-Einstellungen).")
-    : st === "aus" ? [h("p", null, "Luna meldet sich, auch wenn die App zu und der Bildschirm aus ist: bei Nachrichten von Freunden, bei Hunger und bei reifer Ernte. Dein PC kann dabei aus sein."), h("button.knopf.rosa.breit", { onclick: e => tun(e.target, () => n.glockeAnmelden(true), "Benachrichtigungen sind an!") }, "🔔 Einschalten")]
+    : st === "aus" ? [h("p", null, "Luna meldet sich, auch wenn die App zu und der Bildschirm aus ist: bei Nachrichten von Freunden, bei Hunger und bei reifer Ernte. Dein PC kann dabei aus sein."), h("button.knopf.rosa.breit", { onclick: e => tun(e.target, () => n.glockeAnmelden(true), "Benachrichtigungen sind an! In 10 Sekunden kommt ein Test.") }, "🔔 Einschalten")]
     : [h("p", null, "Eingeschaltet. Das klappt auch, wenn dein PC aus ist. Dein Handy braucht nur Internet."), schalter("Nachrichten von Freunden", "Auch nachts", o.freunde, set("freunde")), schalter("Text der Nachricht zeigen", "Aus: Auf dem Sperrbildschirm steht nur der Name", o.text, set("text")), schalter("Luna meldet sich", "Hunger, wenn sie dich vermisst, und Antworten vom PC", o.luna, set("luna")), schalter("Ernte ist reif", "Hunger und Ernte nur von 8 bis 22 Uhr", o.farm, set("farm")),
-      h("div", { style: "display:flex;gap:8px;margin-top:12px;flex-wrap:wrap" }, h("button.knopf.leise", { onclick: e => tun(e.target, () => n.glockeAnmelden(true), "Test ist unterwegs!") }, "Test schicken"), h("button.knopf.leise", { onclick: e => tun(e.target, () => n.glockeAbmelden()) }, "Ausschalten"))]);
+      h("div", { style: "display:flex;gap:8px;margin-top:12px;flex-wrap:wrap" }, h("button.knopf.leise", { onclick: e => tun(e.target, () => n.glockeAnmelden(true), "In 10 Sekunden klingelt es. Mach jetzt den Bildschirm aus.") }, "Test schicken"), h("button.knopf.leise", { onclick: e => tun(e.target, () => n.glockeAbmelden()) }, "Ausschalten")), befund(n)]);
 }
 const schalter = (t, klein, an, f) => h("label.schalter", null, h("span", null, t, klein && h("small", null, klein)), h("input", { type: "checkbox", checked: an, onchange: e => f(e.target.checked) }));
 const heute = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -214,7 +230,7 @@ export const seiten = {
   einstellungen: { titel: "Einstellungen", ob: "mehr", bau(a, i) {
     const o = a.d.opt, set = k => v => { o[k] = v; a.save(); if (!v && k === "stimme") stille(); };
     i.append(pcKarte(a), kiKarte(a), augeKarte(a), abgleichKarte(a));
-    i.append(ichKarte(a), glockeKarte(a));
+    i.append(ichKarte(a), glockeKarte(a), tonKarte(a));
     const w = h("select.feld", { onchange: e => { o.stimmeId = e.target.value; a.save(); sprich(a, "Hallo! So klinge ich jetzt."); } }, h("option", { value: "" }, "Automatisch"), deutsch().map(s => h("option", { value: s.voiceURI, selected: s.voiceURI === o.stimmeId }, s.name)));
     i.append(h("div.karte", null, h("h2", null, "🔊 Stimme und Ton"), kannSprechen() ? [schalter("Stimme", "Luna spricht mit der deutschen Stimme deines Handys", o.stimme, set("stimme")), schalter("Musik leiser beim Sprechen", "Bei Musik aus anderen Apps entscheidet dein Handy mit", o.leiser, set("leiser")), h("p", { style: "margin-top:10px" }, "Welche Stimme?"), w] : h("p", null, "Dein Browser kann leider nicht sprechen."), schalter("Musik und Töne in den Spielen", null, o.musik, set("musik"))));
     i.append(h("div.karte", null, schalter("Akku sparen", "Weniger Bilder und weniger Schärfe. Bei höchstens 30 % Akku macht Luna das auf manchen Handys von selbst.", !!o.sparen, set("sparen"))));

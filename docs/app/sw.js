@@ -7,7 +7,7 @@ self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promi
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url); if (e.request.method !== "GET" || u.origin !== location.origin) return;
   const merken = r => { if (r.ok) { const k = r.clone(); caches.open(NAME).then(c => c.put(e.request, k)); } return r; };
-  if (/\/(modelle|bilder)\//.test(u.pathname)) e.respondWith(caches.match(e.request).then(r => r ?? fetch(e.request).then(merken)));
+  if (/\/(modelle|bilder|toene)\//.test(u.pathname)) e.respondWith(caches.match(e.request).then(r => r ?? fetch(e.request).then(merken)));
   else e.respondWith(fetch(e.request, { cache: "no-cache" }).then(merken).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r ?? (e.request.mode === "navigate" ? caches.match("index.html") : Response.error()))));
 });
 // ---- Benachrichtigungen: die PC-Luna schickt {t: Titel, x: Text, u: Ziel in der App, g: Gruppe}
@@ -16,6 +16,7 @@ const fenster = () => self.clients.matchAll({ type: "window", includeUncontrolle
 self.addEventListener("push", e => e.waitUntil((async () => {
   let m = {}; try { m = e.data?.json() ?? {}; } catch { /* unlesbar: allgemeiner Text */ }
   if (!IOS && m.g !== "test" && (await fenster()).some(c => c.visibilityState === "visible")) return; // Luna ist offen und zeigt es selbst (Apple verlangt immer eine Anzeige)
+  try { await (await caches.open("klingel")).put("letzte", new Response(JSON.stringify({ ts: Math.floor(Date.now() / 1000), g: m.g ?? "" }))); } catch { /* nur für die Anzeige in den Einstellungen */ }
   await self.registration.showNotification(String(m.t || "Luna 💜"), { body: String(m.x || "Schau mal bei mir vorbei!"), tag: "luna-" + (m.g || "x"), renotify: true, icon: "bilder/app-192.png", badge: "bilder/glocke.png", lang: "de", vibrate: [80, 60, 80], data: { u: String(m.u || "") } });
 })()));
 self.addEventListener("notificationclick", e => {

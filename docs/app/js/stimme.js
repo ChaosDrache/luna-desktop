@@ -14,6 +14,15 @@ export function sprich(app, text) {
 }
 export const stille = () => { if (kannSprechen()) speechSynthesis.cancel(); musikAus(); };
 function leiser(an) { if (laut) laut.gain.setTargetAtTime(an ? .012 : .07, ctx.currentTime, .15); }
+// ---------------------------------------------------------------- Klingeltöne (app/toene, erzeugt von werkzeug/toene_machen.py)
+export const TOENE = [["luna-hallo", "„Hallo!“"], ["luna-hier-ist-luna", "„Hier ist Luna!“"], ["luna-huhu", "„Huhu! Schau mal her!“"], ["luna-psst", "„Psst! Luna hat was für dich.“"], ["luna-mondglocke", "Mondglocke (ohne Stimme)"]];
+const tonCache = {}; let tonLauf = null;
+/** Klingelton abspielen, solange die App offen ist. */
+export async function klingelton(id) {
+  if (!TOENE.some(t => t[0] === id)) return; const A = window.AudioContext ?? window.webkitAudioContext; if (!A) return; clearTimeout(ruhe); ctx ??= new A(); await ctx.resume();
+  const b = tonCache[id] ??= await ctx.decodeAudioData(await (await fetch(`toene/${id}.mp3`)).arrayBuffer()); try { tonLauf?.stop(); } catch { /* schon zu Ende */ }
+  const q = tonLauf = ctx.createBufferSource(); q.buffer = b; q.connect(ctx.destination); q.start(); if (!spielt) ruhe = setTimeout(() => ctx.suspend().catch(() => { }), b.duration * 1000 + 800); return b.duration;
+}
 // ---------------------------------------------------------------- Zuhören
 const Ohr = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 export const kannHoeren = () => !!Ohr;
