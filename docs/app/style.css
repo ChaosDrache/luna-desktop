@@ -128,3 +128,13 @@ label.schalter input:checked{background:var(--rosa)}label.schalter input:checked
 .ablage{display:flex;gap:10px;width:100%;padding:10px 12px 0;overflow-x:auto}.ablage div{position:relative;flex:none}.ablage img{width:72px;height:72px;object-fit:cover;border-radius:12px;display:block}
 .ablage button{position:absolute;right:-6px;top:-6px;width:30px;height:30px;border-radius:50%;background:#e5484d;color:#fff;font-size:14px}
 .gross{position:fixed;inset:0;z-index:90;background:#000d;display:flex;align-items:center;justify-content:center}.gross img{max-width:100%;max-height:100%}
+/* Profilbilder */
+.pb{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;object-fit:cover;flex:none;color:#fff;font-weight:700;vertical-align:middle}
+.zeile .emo:has(.pb){width:44px;line-height:0}
+#kopf-extra:has(.pb){display:flex;align-items:center;gap:8px}
+.pb-wahl{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:10px}
+.pb-wahl button{aspect-ratio:1;border-radius:50%;font-size:30px;padding:0}
+.pb-farben{display:flex;gap:10px;margin:4px 0 14px;flex-wrap:wrap}
+.pb-farben button{width:40px;height:40px;border-radius:50%;padding:0;border:3px solid transparent}
+.pb-farben button.an{border-color:#fff}
+.pb-schnitt{display:block;margin:12px auto;width:220px;height:220px;border-radius:50%;touch-action:none;cursor:grab}

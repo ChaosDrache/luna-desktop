@@ -7,6 +7,7 @@ import { kannSprechen, kannHoeren, hoer, deutsch, sprich, stille, TOENE, klingel
 import { spielStart } from "./spiele.js";
 import { kiKarte } from "./ki.js";
 import { augeKarte, augeLaden, offenes } from "./auge.js";
+import { bild as pbild, profilKopf, profilSeite } from "./profil.js";
 import { feedbackSeite, neuesSeite } from "./feedback.js";
 const uhr = ts => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const kachel = (e, t, f, zahl) => h("button.kachel", { onclick: f }, h("span", null, e), t, zahl ? h("em.zahl", null, zahl) : null);
@@ -184,17 +185,18 @@ export const seiten = {
   } },
   freunde: { titel: "Freunde-Chat", bau(a, i) {
     const st = a.netz.st, c = i; a.netz.freundeSehen(); if (!a.netz.gekoppelt) { c.append(h("div.karte", null, h("h2", null, "💻 Dafür brauche ich deinen PC"), h("p", null, "Deine Freunde, ihr Chat und dein Freundes-PIN kommen von der PC-Luna. Verbinde dein Handy in den Einstellungen, dann kannst du hier mit ihnen schreiben."), h("button.knopf.rosa.breit", { onclick: () => a.geh("einstellungen") }, "Zu den Einstellungen"))); return; }
-    c.append(h("div.karte", null, h("h2", null, "Dein Freundes-PIN"), h("div.code", null, st.pin), h("div.knoepfe", { style: "justify-content:center;margin-top:8px" }, h("button.knopf.leise", { onclick: async () => { try { await navigator.clipboard.writeText(st.pin); a.toast("PIN kopiert."); } catch { a.toast("Halte den PIN gedrückt, um ihn zu kopieren."); } } }, "Kopieren"), navigator.share && h("button.knopf.leise", { onclick: () => navigator.share({ text: "Mein Luna-Freundes-PIN: " + st.pin }).catch(() => { }) }, "Teilen"))));
+    c.append(h("div.karte", null, profilKopf(a), h("h2", null, "Dein Freundes-PIN"), h("div.code", null, st.pin), h("div.knoepfe", { style: "justify-content:center;margin-top:8px" }, h("button.knopf.leise", { onclick: async () => { try { await navigator.clipboard.writeText(st.pin); a.toast("PIN kopiert."); } catch { a.toast("Halte den PIN gedrückt, um ihn zu kopieren."); } } }, "Kopieren"), navigator.share && h("button.knopf.leise", { onclick: () => navigator.share({ text: "Mein Luna-Freundes-PIN: " + st.pin }).catch(() => { }) }, "Teilen"))));
     for (const [p, n] of Object.entries(st.requests)) c.append(zeile("✉️", n, "möchte dir schreiben", h("div.knoepfe", { style: "flex:none" }, h("button.knopf.rosa", { onclick: () => { a.netz.freundNeu(p, n); a.geh("freund", p); } }, "Ja"), h("button.knopf.leise", { onclick: () => { a.netz.freundWeg(p, true); a.neu(); } }, "Nein"))));
-    for (const [p, n] of Object.entries(st.friends)) { const pr = st.presence[p], on = C.isOnline(pr), l = st.msgs[p]?.at(-1), u = st.unread[p]; c.append(zeile("🐲", n, h("span", null, h("i.punkt" + (on ? ".on" : "")), on ? "online" : "offline", l ? ` · ${l.me ? "Du: " : ""}${l.text.slice(0, 40)}` : ""), u ? h("em.zahl", { style: "position:static" }, u) : "›", { onclick: () => a.geh("freund", p) })); }
+    for (const [p, n] of Object.entries(st.friends)) { const pr = st.presence[p], on = C.isOnline(pr), l = st.msgs[p]?.at(-1), u = st.unread[p]; c.append(zeile(pbild(a, p, n), n, h("span", null, h("i.punkt" + (on ? ".on" : "")), on ? "online" : "offline", l ? ` · ${l.me ? "Du: " : ""}${l.text.slice(0, 40)}` : ""), u ? h("em.zahl", { style: "position:static" }, u) : "›", { onclick: () => a.geh("freund", p) })); }
     const pin = h("input.feld", { placeholder: "PIN, z. B. K7QX-M2RT-PA4N", autocapitalize: "characters", autocomplete: "off", spellcheck: false }), nm = h("input.feld", { placeholder: "Name", maxLength: 40, autocomplete: "off", style: "margin-top:8px" });
     c.append(h("div.karte", { style: "margin-top:16px" }, h("h2", null, "Freund hinzufügen"), pin, nm, h("button.knopf.rosa.breit", { style: "margin-top:8px", onclick: () => { const p = C.norm_pin(pin.value), n = nm.value.trim(); if (!p) return a.toast("Der PIN hat 12 Zeichen."); if (p === st.pin) return a.toast("Das ist dein eigener PIN."); if (!n) return a.toast("Wie heißt dein Freund?"); a.netz.freundNeu(p, n); a.neu(); } }, "Hinzufügen")));
   } },
   freund: { titel: a => a.netz.st.friends[a.arg] ?? "Freund", ob: "freunde", bau(a, i, pin) {
-    i.className = "chat"; const st = a.netz.st, v = h("div.verlauf"); st.unread[pin] = 0; a.anzeige(); $("#kopf-extra").append(h("button.knopf.leise", { onclick: () => { if (confirm("Diesen Freund entfernen?")) { a.netz.freundWeg(pin); a.zu(); } } }, "Entfernen"));
+    i.className = "chat"; const st = a.netz.st, v = h("div.verlauf"); st.unread[pin] = 0; a.anzeige(); $("#kopf-extra").append(pbild(a, pin, st.friends[pin], 36), h("button.knopf.leise", { onclick: () => { if (confirm("Diesen Freund entfernen?")) { a.netz.freundWeg(pin); a.zu(); } } }, "Entfernen"));
     if (!st.msgs[pin]?.length) v.append(h("div.msg.sys", null, "Noch keine Nachrichten. Sag Hallo!")); for (const m of st.msgs[pin] ?? []) v.append(h("div.msg" + (m.me ? ".ich" : ""), null, m.text, h("small", null, uhr(m.ts * 1000))));
     const [e, f] = eingabe({ max: 1000, text: "Nachricht …", wert: a.fEntwurf, merk: t => a.fEntwurf = t }, async t => { try { await a.netz.freundSenden(pin, t); a.neu("freund"); } catch (x) { a.toast(x.message); f.value = a.fEntwurf = t; } }); i.append(v, e); v.scrollTop = 1e9;
   } },
+  profil: profilSeite,
   mehr: { titel: "Mehr", bau(a, i) {
     const g = n => () => a.geh(n); i.append(h("div.gitter", null, kachel("👗", "Kleiderschrank", g("schrank")), kachel("⛅", "Wetter", g("wetter")), kachel("🎨", "Bilder malen", g("malen")), kachel("🏆", "Erfolge", g("erfolge")), kachel("🧸", "Spielzeug", g("spielzeug")), kachel("😊", "Lunas Laune", g("laune")), kachel("⚙️", "Einstellungen", g("einstellungen")), kachel("💌", "Feedback", g("feedback")), kachel("📰", "Update-Info", g("neues")), kachel("🚪", "Beenden", () => beenden(a))), h("p", { style: "text-align:center;color:var(--leise);font-size:14px;margin-top:20px" }, `Handy-Luna ${a.t.version}`));
   } },

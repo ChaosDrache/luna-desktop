@@ -5,13 +5,14 @@ import { wahl } from "./app.js";
 import { Drive } from "./drive.js";
 import { Klingel } from "./klingel.js";
 import { klingelton } from "./stimme.js";
+import { Profil } from "./profil.js";
 const jetzt = () => Math.floor(Date.now() / 1000), TEIL = 2300, SPIELE = ["farm", "cafe"];
 const nid = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, "0")).join("");
 
 export class Netz {
   constructor(app) {
     this.a = app; const d = app.d; this.warte = {}; this.teile = {}; this.neu = []; this.seen = new Set(d.gesehenIds ?? []); this.pc = d.pc ?? null; this.pcZeit = 0;
-    d.fchat ??= { pin: C.new_pin(), since: jetzt(), friends: {}, requests: {}, msgs: {}, unread: {}, presence: {}, blocked: [] }; this.taten = d.taten ?? []; this.pause429 = 0; this.drive = new Drive(this); this.klingel = new Klingel(app);
+    d.fchat ??= { pin: C.new_pin(), since: jetzt(), friends: {}, requests: {}, msgs: {}, unread: {}, presence: {}, blocked: [] }; this.taten = d.taten ?? []; this.pause429 = 0; this.drive = new Drive(this); this.klingel = new Klingel(app); app.profil = new Profil(app);
   }
   get gekoppelt() { return !!this.pc; }
   get pcDa() { return !!this.pc && Date.now() - this.pcZeit < 20 * 60e3; }
@@ -73,7 +74,7 @@ export class Netz {
   glockePruefen(m) { if (m.glocke?.includes(this.a.d.geraet) && this.a.d.wecker?.ok && !this.glockeLief) { this.glockeLief = true; this.anPc({ t: "meldenaus" }).catch(() => { }); } }
   /** App geht zu: Zettel für die Klingel abgeben, der PC darf ab jetzt auch klingeln. */
   weg() { this.klingel.zettel().catch(console.warn); if (this.pc && this.a.d.glockeAn) this.anPc({ t: "weg" }).catch(() => { }); }
-  trennen() { this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; delete d.pcEinst; d.voll = false; this.drive.ausschalten(true); delete d.pakete; delete d.gabgabe; delete d.spielPc; delete d.pcTs; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; delete d.post; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
+  trennen() { this.anPc({ t: "tschuess" }).catch(() => { }); const d = this.a.d; this.pc = null; delete d.pc; delete d.pcEinst; d.voll = false; delete d.profil; delete d.bilder; this.drive.ausschalten(true); delete d.pakete; delete d.gabgabe; delete d.spielPc; delete d.pcTs; this.taten = d.taten = []; delete d.paket; delete d.spielNeu; delete d.post; if (d.allein) { d.fchat = d.allein.fchat; d.coins = d.allein.coins; } delete d.spielRev; if (!this.a.darf(d.outfit)) this.a.anziehen("Bluse und Rock"); this.a.save(); this.verbinden(); this.a.anzeige(); }
   /** Kleinigkeiten (Streicheln, Füttern, Münzen) sammeln und gebündelt an den PC schicken. */
   tat(art, n = 1) {
     if (!this.pc) return; const l = this.taten.find(t => t[0] === art && typeof n === "number"); if (l) l[1] += n; else this.taten.push([art, n]); this.a.d.taten = this.taten; clearTimeout(this.tz); this.tz = setTimeout(() => this.tatenSenden(), 45e3); // wenige, gebündelte Nachrichten (der Server ist kostenlos und für alle da)
@@ -108,11 +109,11 @@ export class Netz {
     if (!ts || Date.now() - this.pcZeit > 90e3) { const l = this.a.d.post ??= []; l.push({ o: m, ts }); if (l.length > 100) l.shift(); this.a.save(); } return !!ts;
   }
   stand(m) {
-    this.glockePruefen(m);
+    this.glockePruefen(m); this.a.profil.vomPc(m.pw);
     const a = this.a, d = a.d; if (d.paket && m.b?.includes(d.paket.b)) delete d.paket; if (d.pakete) d.pakete = d.pakete.filter(p => !m.b?.includes(p.b)); const lohn = i => a.t.ach.find(x => x[0] === i)?.[6] ?? 0, offen = [...this.taten, ...(d.paket?.l ?? []), ...(d.pakete ?? []).flatMap(p => p.l)], delta = offen.reduce((s, [k, n]) => s + (k === "coins" ? n : k === "erfolg" ? lohn(n) : 0), 0);
     if (m.coins != null) { d.coins = Math.max(0, m.coins + delta); d.satt = m.satt; d.vorrat = m.vorrat ?? {}; d.toys = Object.fromEntries((m.toys ?? []).map(t => [t, 1])); d.gekauft = m.gekauft ?? []; d.name = m.name ?? ""; d.voll = !!m.voll; if (!a.darf(d.outfit)) a.anziehen("Bluse und Rock"); if (m.gef) for (const k of ["freude", "naehe", "spass"]) if (m.gef[k] != null) a.feel.n.set(k, m.gef[k]); if (m.ort) d.ort ??= m.ort; this.lehrer = !!m.lehrer; d.pcVersion = m.ver; }
     if (m.pin && m.pin !== this.st.pin) { d.fchat = { pin: m.pin, since: jetzt(), friends: m.friends ?? {}, requests: {}, msgs: {}, unread: {}, presence: {}, blocked: m.blocked ?? [] }; this.verbinden(); } else if (m.friends) { this.st.friends = m.friends; this.st.blocked = m.blocked ?? []; }
-    a.anzeige(); a.neu("laden"); a.neu("spielzeug"); a.neu("freunde");
+    a.anzeige(); a.neu("laden"); a.neu("spielzeug"); a.neu("freunde"); a.profil.holen();
   }
   // ---------------------------------------------------------------- Einstellungen der PC-Luna
   async einst(o = {}, sek = 20) { const m = await this.frage({ t: "einst", ...o }, sek); this.a.d.pcEinst = { ...m, id: undefined, re: undefined }; this.a.d.name = m.name; this.a.save(); return m; }
@@ -169,7 +170,7 @@ export class Netz {
   }
   freundNeu(pin, name) { this.st.friends[pin] = name; delete this.st.requests[pin]; if (this.pc) this.post({ t: "freund", pin, name }); this.a.save(); this.freundeSehen(true); }
   freundWeg(pin, block) { delete this.st.friends[pin]; delete this.st.requests[pin]; delete this.st.unread[pin]; if (block) (this.st.blocked ??= []).push(pin); if (this.pc) this.post({ t: "freundweg", pin, block: block ? 1 : 0 }); this.a.save(); this.a.anzeige(); }
-  async freundeSehen(sofort) { if (!sofort && Date.now() - (this.gesehenZeit ?? 0) < 60e3) return; this.gesehenZeit = Date.now(); for (const p of Object.keys(this.st.friends)) try { const x = await C.getPresence(p); if (x) this.st.presence[p] = { state: x.state, ts: x.ts }; } catch { break; } this.a.neu("freunde"); }
+  async freundeSehen(sofort) { if (!sofort && Date.now() - (this.gesehenZeit ?? 0) < 60e3) return; this.gesehenZeit = Date.now(); for (const p of Object.keys(this.st.friends)) try { const x = await C.getPresence(p); if (x) this.st.presence[p] = { state: x.state, ts: x.ts }; } catch { break; } this.a.neu("freunde"); this.a.profil.holen(); }
   puls() { if (document.hidden) return; if (["freunde", "freund"].includes(this.a.seite)) this.freundeSehen(); if (this.pcDa && (this.a.d.paket || this.taten.length)) this.tatenSenden(); if (this.pc && !this.pcDa && Date.now() - (this.ruf ?? 0) > 3 * 60e3) this.rufen(); this.drive.abgleich(); }
   /** Feste Sätze, wenn der PC aus ist (immer jugendfrei). */
   einfach(text) {
