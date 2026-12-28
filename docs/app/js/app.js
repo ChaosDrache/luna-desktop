@@ -25,7 +25,7 @@ export const wahl = a => a[Math.floor(Math.random() * a.length)];
 export const tagName = d => new Date(d ?? Date.now()).toLocaleDateString("sv");
 export const slug = n => n.toLowerCase().replaceAll(" ", "-");
 const GESPERRT = /sommer|bikini|badeanzug|bademode|strand/i;
-const HUNGER_STD = 12, MUENZ_SEK = 1800, KAUF = { "Shooter Gamerin": 200, "Detektivin": 400 };
+const HUNGER_STD = 12, MUENZ_SEK = 1800, KAUF = { "Shooter Gamerin": 200, "Detektivin": 400, "Parkour": 600 };
 export const SPERRE = { text: "Dieses Outfit gibt es erst ab 18 – dein Alter kommt von der PC-Luna." };
 
 class App {
