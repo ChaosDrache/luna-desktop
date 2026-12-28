@@ -53,6 +53,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .kachel:active,.zeile:active{background:var(--karte2)}
 .outfit{padding:8px;min-height:190px;justify-content:flex-end;border:2px solid transparent}
 .outfit img{height:140px;max-width:100%;object-fit:contain}
+.outfit .pixel{height:140px;max-width:100%;object-fit:contain;image-rendering:pixelated}
+.outfit .pixel.name{height:18px}
 .outfit.an{border-color:var(--rosa)}
 .spiel{display:flex;align-items:center;gap:14px;width:100%;margin-bottom:12px;padding:16px;border-radius:22px;text-align:left;background:linear-gradient(120deg,var(--a),var(--b));min-height:104px}
 .spiel img{width:96px;height:84px;object-fit:contain;filter:drop-shadow(0 4px 6px #0006)}
